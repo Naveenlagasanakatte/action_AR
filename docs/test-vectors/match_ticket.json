@@ -1,0 +1,19 @@
+{
+  "kid": "ticket-k1",
+  "alg": "EdDSA",
+  "public_key_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAb5ECzWcI5V2kW3jk+duRJ1977h2EHXQWDnGtpmeml3s=\n-----END PUBLIC KEY-----\n",
+  "public_key_raw_b64url": "b5ECzWcI5V2kW3jk-duRJ1977h2EHXQWDnGtpmeml3s",
+  "sample_token": "eyJhbGciOiJFZERTQSIsImtpZCI6InRpY2tldC1rMSIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJsaWdodHdhcnMtYXBpIiwiYXVkIjoibGlnaHR3YXJzLW1hdGNoIiwic3ViIjoiMTExMTExMTEtMTExMS00MTExLTgxMTEtMTExMTExMTExMTExIiwibWlkIjoiMjIyMjIyMjItMjIyMi00MjIyLTgyMjItMjIyMjIyMjIyMjIyIiwicm9vbSI6Iks5WDRQMiIsInRlYW0iOiJibHVlIiwibmFtZSI6IlBsYXllci0xMjM0IiwianRpIjoiMzMzMzMzMzMtMzMzMy00MzMzLTgzMzMtMzMzMzMzMzMzMzMzIiwiaWF0IjoxNzk3NjgxNjAwLCJleHAiOjE3OTc2ODE5MDB9.RgXJRntiMSj9mjhKrbZ7ry21BDI0g56szbvnzTbh7bN3h6RL7--0-9wHuxErvJSD69OwbRsHa8jiPrPqub9HAA",
+  "expected_claims": {
+    "iss": "lightwars-api",
+    "aud": "lightwars-match",
+    "sub": "11111111-1111-4111-8111-111111111111",
+    "mid": "22222222-2222-4222-8222-222222222222",
+    "room": "K9X4P2",
+    "team": "blue",
+    "name": "Player-1234",
+    "jti": "33333333-3333-4333-8333-333333333333",
+    "iat": 1797681600,
+    "exp": 1797681900
+  }
+}

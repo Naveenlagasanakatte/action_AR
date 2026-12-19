@@ -5,7 +5,7 @@ from app.main import create_app
 
 
 def test_health_returns_ok_with_version_and_uptime():
-    app = create_app(Settings(app_version="0.1.0-test"))
+    app = create_app(Settings(app_version="0.1.0-test"), init_infra=False)
     with TestClient(app) as client:
         resp = client.get("/health")
 
@@ -18,7 +18,7 @@ def test_health_returns_ok_with_version_and_uptime():
 
 
 def test_ready_returns_200_when_postgres_and_redis_healthy():
-    app = create_app(Settings())
+    app = create_app(Settings(), init_infra=False)
 
     async def ok_check(_settings):
         return True
@@ -34,7 +34,7 @@ def test_ready_returns_200_when_postgres_and_redis_healthy():
 
 
 def test_ready_returns_503_when_dependency_fails():
-    app = create_app(Settings())
+    app = create_app(Settings(), init_infra=False)
 
     async def ok_check(_settings):
         return True

@@ -4,18 +4,42 @@ on:
   push:
     paths:
       - "backend-api/**"
+      - "infra/seed/weapon_catalog.json"
+      - "docs/openapi.json"
       - ".github/workflows/backend.yml"
   pull_request:
     paths:
       - "backend-api/**"
+      - "infra/seed/weapon_catalog.json"
+      - "docs/openapi.json"
       - ".github/workflows/backend.yml"
 
 jobs:
   test-and-lint:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: lightwars
+          POSTGRES_PASSWORD: lightwars_dev_only
+          POSTGRES_DB: lightwars
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd="pg_isready -U lightwars -d lightwars"
+          --health-interval=5s --health-timeout=3s --health-retries=10
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s --health-timeout=3s --health-retries=10
     defaults:
       run:
         working-directory: backend-api
+    env:
+      POSTGRES_HOST: localhost
+      REDIS_HOST: localhost
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -27,5 +51,19 @@ jobs:
         run: pip install -r requirements-dev.txt
       - name: Ruff lint
         run: ruff check .
-      - name: Run pytest
-        run: pytest -v
+      - name: Mypy strict check
+        run: mypy app
+      - name: Alembic upgrade/downgrade/upgrade/check
+        run: |
+          alembic upgrade head
+          alembic downgrade base
+          alembic upgrade head
+          alembic check
+      - name: OpenAPI drift check
+        run: |
+          python scripts/export_openapi.py
+          git diff --exit-code ../docs/openapi.json
+      - name: Pytest with coverage (>= 85%)
+        run: pytest -v --cov=app --cov-fail-under=85
+      - name: Pip audit
+        run: pip-audit -r requirements.txt

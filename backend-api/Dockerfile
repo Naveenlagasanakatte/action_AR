@@ -1,6 +1,6 @@
 FROM python:3.12-slim AS builder
 WORKDIR /build
-COPY requirements.txt .
+COPY backend-api/requirements.txt .
 RUN pip wheel --no-cache-dir --wheel-dir /wheels -r requirements.txt
 
 FROM python:3.12-slim
@@ -10,7 +10,10 @@ RUN addgroup --system appgroup && adduser --system --ingroup appgroup appuser
 COPY --from=builder /wheels /wheels
 RUN pip install --no-cache-dir --no-index --find-links=/wheels /wheels/* && rm -rf /wheels
 
-COPY app ./app
+COPY backend-api/app ./app
+COPY backend-api/alembic.ini ./alembic.ini
+COPY backend-api/alembic ./alembic
+COPY infra/seed/weapon_catalog.json ./infra/seed/weapon_catalog.json
 USER appuser
 
 EXPOSE 8000
