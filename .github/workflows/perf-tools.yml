@@ -1,0 +1,29 @@
+name: Performance Tools CI
+
+on:
+  push:
+    paths:
+      - "infra/tools/**"
+      - "unity-client/Assets/Scripts/**"
+      - ".github/workflows/perf-tools.yml"
+  pull_request:
+    paths:
+      - "infra/tools/**"
+      - "unity-client/Assets/Scripts/**"
+      - ".github/workflows/perf-tools.yml"
+
+jobs:
+  alloc-scan-and-tools:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Python tool deps
+        run: pip install pytest matplotlib
+      - name: Run Python tools tests
+        working-directory: infra/tools
+        run: pytest -v
+      - name: Run C# HotPath allocation scanner
+        run: python infra/tools/alloc_scan.py unity-client/Assets/Scripts
