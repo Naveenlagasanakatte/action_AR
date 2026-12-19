@@ -404,7 +404,7 @@ func abs64(v int64) int64 {
 // HandleTacticalUse validates ownership, charges, cooldown, alive state, and match phase
 // before applying authoritative tactical item effects (0=emp_grenade, 1=rocket, 2=shield_boost).
 func (r *RoomState) HandleTacticalUse(slot uint8, msg proto.TacticalUse, nowMs int64, events []OutEvent) []OutEvent {
-	p := r.findPlayer(slot)
+	p := r.findBySlot(slot)
 	if p == nil || r.Phase != PhasePlaying || !p.Alive || msg.TacticalIdx > 2 || msg.TacticalIdx != p.TacticalItem {
 		return append(events, OutEvent{
 			Kind:       proto.MsgTacticalEvent,

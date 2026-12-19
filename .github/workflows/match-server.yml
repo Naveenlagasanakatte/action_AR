@@ -1,6 +1,7 @@
 name: Match Server CI
 
 on:
+  workflow_dispatch:
   push:
     paths:
       - "match-server/**"
@@ -26,6 +27,8 @@ jobs:
         with:
           go-version: "1.22"
           cache-dependency-path: "match-server/go.sum"
+      - name: Ensure go.sum
+        run: go mod tidy
       - name: Check gofmt
         run: |
           UNFORMATTED=$(gofmt -l .)

@@ -3,7 +3,7 @@ WORKDIR /src
 COPY go.mod .
 COPY cmd ./cmd
 COPY internal ./internal
-RUN CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w" -o /out/match-server ./cmd/match-server
+RUN go mod tidy && CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w" -o /out/match-server ./cmd/match-server
 
 FROM alpine:3.20
 RUN addgroup -S appgroup && adduser -S appuser -G appgroup
