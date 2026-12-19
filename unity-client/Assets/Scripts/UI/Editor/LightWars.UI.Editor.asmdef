@@ -1,0 +1,19 @@
+{
+  "name": "LightWars.UI.Editor",
+  "rootNamespace": "LightWars.UI.Editor",
+  "references": [
+    "LightWars.Core",
+    "LightWars.UI"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

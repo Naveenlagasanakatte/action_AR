@@ -1,0 +1,27 @@
+{
+  "name": "LightWars.UI.Tests",
+  "rootNamespace": "LightWars.UI.Tests",
+  "references": [
+    "LightWars.Core",
+    "LightWars.Meta",
+    "LightWars.AR",
+    "LightWars.UI",
+    "UnityEngine.TestRunner",
+    "UnityEditor.TestRunner"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "nunit.framework.dll"
+  ],
+  "autoReferenced": false,
+  "defineConstraints": [
+    "UNITY_INCLUDE_TESTS"
+  ],
+  "versionDefines": [],
+  "noEngineReferences": false
+}
