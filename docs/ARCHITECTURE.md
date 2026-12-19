@@ -43,3 +43,8 @@ flowchart LR
 | **Player Settings** | IL2CPP, ARM64, Vulkan + GLES3 fallback, Android API 24+, iOS 14+, Linear color | Required for 60 FPS mobile URP HDR & ARCore/ARKit |
 | **Assembly Boundaries** | `Core` at base; `UI` and `Meta` cannot reference `Net` | Enforces decoupled event-driven architecture via `EventBus` |
 | **UDP Echo Placeholder** | Go `internal/echo` (`:7777/udp`) | Validates UDP Docker/networking in Phase 1 before Phase 8 match protocol |
+
+## 4. Phase 9 Multiplayer Client Integration
+- `LightWars.Net` (`HttpApiClient` + `NetworkConnectionManager` + `NetworkStateSynchronizer` + `MultiplayerShotSink`) connects Unity to FastAPI (`/v1`) and the Go UDP match server (`v1` binary protocol).
+- `LightWars.UI` and `LightWars.Meta` communicate exclusively via `ILobbyGateway` and `EventBus` in `LightWars.Core`.
+- See [MULTIPLAYER_CLIENT.md](file:///d:/my%20code/mygame/docs/MULTIPLAYER_CLIENT.md) and [AR_MULTIPLAYER_CALIBRATION.md](file:///d:/my%20code/mygame/docs/AR_MULTIPLAYER_CALIBRATION.md).

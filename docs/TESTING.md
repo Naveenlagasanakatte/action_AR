@@ -1,0 +1,14 @@
+# Light Wars AR — Testing Index
+
+## Unity EditMode Suites (`unity-client/Assets/Tests/EditMode/`)
+- `LightWars.Core.Tests`: `ServiceLocatorTests`, `EventBusTests`
+- `LightWars.AR.Tests`: `ARSessionGateTests`, `DownscalerTests`, `FrameRingBufferTests`, `IosPlistPostProcessorTests`, `LightMonitorTests`
+- `LightWars.Combat.Tests`: `FireControllerTests`, `WeaponAndBoltTests`, `HudAndCompassTests`, `HapticsAndAudioTests`
+- `LightWars.Solo.Tests`: `SpawnPlannerTests`, `DroneStateMachineTests`, `WaveDirectorTests`, `BossWardenTests`, `HitResolutionTests`, `PlayerVitalsAndScoringTests`
+- `LightWars.Vision.Tests`: `CoordinateAndLatencyTests`, `PostprocessorAndTrackerTests`, `HitEvaluatorTests`, `VisionPipelineAndGateTests`
+- `LightWars.Perf.Tests`: `GovernorCoreTests`, `ThermalAndRefreshTests`
+- `LightWars.Net.Tests`: `NetworkSerializerTests`, `SequencerAndAckTests`, `SessionReconnectAndSyncTests`, `TargetAttributorAndAuthTests` (see [NETWORK_TESTING.md](file:///d:/my%20code/mygame/docs/NETWORK_TESTING.md))
+
+## Backend & Match Server
+- FastAPI (`/backend-api`): `pytest`
+- Go Match Server (`/match-server`): `go test -race ./...`
