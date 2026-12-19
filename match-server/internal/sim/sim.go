@@ -71,14 +71,14 @@ type PlayerState struct {
 	ProtectUntilMs    int64
 	PosX, PosY, PosZ  int16
 	HasPose           bool
-	Kills                  int
-	Deaths                 int
-	ShotsFired             int
-	ShotsHit               int
-	TacticalItem           uint8
-	TacticalCharges        uint8
+	Kills                   int
+	Deaths                  int
+	ShotsFired              int
+	ShotsHit                int
+	TacticalItem            uint8
+	TacticalCharges         uint8
 	TacticalCooldownUntilMs int64
-	Trust                  anticheat.TrustTracker
+	Trust                   anticheat.TrustTracker
 	Hist              [HistoryRingLen]PlayerHistSnap
 	HistHead          int
 	HistCount         int
