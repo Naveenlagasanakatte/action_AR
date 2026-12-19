@@ -48,3 +48,8 @@ flowchart LR
 - `LightWars.Net` (`HttpApiClient` + `NetworkConnectionManager` + `NetworkStateSynchronizer` + `MultiplayerShotSink`) connects Unity to FastAPI (`/v1`) and the Go UDP match server (`v1` binary protocol).
 - `LightWars.UI` and `LightWars.Meta` communicate exclusively via `ILobbyGateway` and `EventBus` in `LightWars.Core`.
 - See [MULTIPLAYER_CLIENT.md](file:///d:/my%20code/mygame/docs/MULTIPLAYER_CLIENT.md) and [AR_MULTIPLAYER_CALIBRATION.md](file:///d:/my%20code/mygame/docs/AR_MULTIPLAYER_CALIBRATION.md).
+
+## 5. Phase 10 Progression, Economy, Leaderboards & IAP
+- Server-authoritative XP, level-ups, coin payouts, MVP selection, inventory, 3-slot loadouts, Redis-backed leaderboards (with PostgreSQL durable reconciliation), and IAP receipt verification live in FastAPI (`/v1/me/*`, `/v1/weapons/*/unlock`, `/v1/leaderboards/*`, `/v1/iap/*`).
+- Go match-server validates tactical item ownership, charges, and cooldowns (`MsgTacticalUse = 19`, `MsgTacticalEvent = 20`).
+- See [BALANCE.md](file:///d:/my%20code/mygame/docs/BALANCE.md) and [PHASE_10.md](file:///d:/my%20code/mygame/docs/PHASE_10.md).

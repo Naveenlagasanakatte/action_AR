@@ -2,6 +2,7 @@ import uuid
 from datetime import datetime, timezone
 
 from sqlalchemy import (
+    BigInteger,
     Boolean,
     CheckConstraint,
     Column,
@@ -10,6 +11,7 @@ from sqlalchemy import (
     Index,
     Integer,
     String,
+    Text,
     UniqueConstraint,
 )
 from sqlalchemy.dialects.postgresql import UUID
@@ -33,6 +35,7 @@ class User(Base):
     auth_provider = Column(String(32), nullable=False, default="guest")
     xp = Column(Integer, nullable=False, default=0)
     coins = Column(Integer, nullable=False, default=0)
+    active_loadout_slot = Column(Integer, nullable=False, default=1)
     created_at = Column(DateTime(timezone=True), nullable=False, default=utcnow)
     updated_at = Column(DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow)
     deleted_at = Column(DateTime(timezone=True), nullable=True)
@@ -88,6 +91,12 @@ class WeaponCatalog(Base):
     mag_size = Column(Integer, nullable=False)
     reload_ms = Column(Integer, nullable=False)
     unlock_level = Column(Integer, nullable=False, default=1)
+    category = Column(String(32), nullable=False, default="sidearm")
+    description = Column(String(256), nullable=False, default="")
+    unlock_type = Column(String(32), nullable=False, default="level")
+    unlock_cost_coins = Column(Integer, nullable=False, default=0)
+    rarity = Column(String(24), nullable=False, default="common")
+    is_available = Column(Boolean, nullable=False, default=True)
 
 
 class UserLoadout(Base):
@@ -116,6 +125,8 @@ class Match(Base):
     mode = Column(String(16), nullable=False)
     room_code = Column(String(6), nullable=True)
     winner_team = Column(String(16), nullable=True)
+    mvp_user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    duration_s = Column(Integer, nullable=False, default=0)
     started_at = Column(DateTime(timezone=True), nullable=False, default=utcnow)
     ended_at = Column(DateTime(timezone=True), nullable=True)
 
@@ -139,3 +150,88 @@ class MatchStat(Base):
     shots_hit = Column(Integer, nullable=False, default=0)
     xp_awarded = Column(Integer, nullable=False, default=0)
     flagged = Column(Boolean, nullable=False, default=False)
+
+
+class PlayerInventory(Base):
+    __tablename__ = "player_inventory"
+    __table_args__ = (
+        CheckConstraint("item_type IN ('weapon', 'tactical', 'skin')", name="inv_item_type_valid"),
+        UniqueConstraint("user_id", "item_type", "item_id", name="uq_player_inventory_user_item"),
+        Index("ix_player_inventory_user_id", "user_id"),
+    )
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    item_type = Column(String(16), nullable=False)
+    item_id = Column(String(64), nullable=False)
+    source = Column(String(32), nullable=False, default="progression")
+    acquired_at = Column(DateTime(timezone=True), nullable=False, default=utcnow)
+
+
+class PlayerReward(Base):
+    __tablename__ = "player_rewards"
+    __table_args__ = (
+        CheckConstraint("status IN ('pending', 'claimed')", name="reward_status_valid"),
+        UniqueConstraint("user_id", "source_type", "source_id", name="uq_player_rewards_idempotent"),
+        Index("ix_player_rewards_user_status", "user_id", "status"),
+    )
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    source_type = Column(String(32), nullable=False)  # match, level_up, challenge
+    source_id = Column(String(64), nullable=False)
+    reward_type = Column(String(32), nullable=False)  # xp_coins, unlock_item
+    reward_payload_json = Column(Text, nullable=False, default="{}")
+    status = Column(String(16), nullable=False, default="pending")
+    created_at = Column(DateTime(timezone=True), nullable=False, default=utcnow)
+    claimed_at = Column(DateTime(timezone=True), nullable=True)
+
+
+class PurchaseTransaction(Base):
+    __tablename__ = "purchase_transactions"
+    __table_args__ = (
+        CheckConstraint("platform IN ('apple', 'google', 'sandbox')", name="iap_platform_valid"),
+        CheckConstraint(
+            "status IN ('created','pending','verification','granted','cancelled','failed','rejected','refunded','revoked')",
+            name="iap_status_valid",
+        ),
+        UniqueConstraint("platform", "store_transaction_id", name="uq_purchase_platform_tx"),
+        Index("ix_purchase_transactions_user_id", "user_id"),
+    )
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    platform = Column(String(16), nullable=False)
+    product_id = Column(String(128), nullable=False)
+    store_transaction_id = Column(String(128), nullable=False)
+    purchase_token_hash = Column(String(64), nullable=False)
+    status = Column(String(24), nullable=False, default="created")
+    raw_status_reason = Column(String(256), nullable=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=utcnow)
+    verified_at = Column(DateTime(timezone=True), nullable=True)
+    updated_at = Column(DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow)
+
+
+class PlayerEntitlement(Base):
+    __tablename__ = "player_entitlements"
+    __table_args__ = (
+        UniqueConstraint("user_id", "product_id", name="uq_player_entitlement_user_product"),
+        Index("ix_player_entitlements_user_id", "user_id"),
+    )
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    product_id = Column(String(128), nullable=False)
+    transaction_id = Column(UUID(as_uuid=True), ForeignKey("purchase_transactions.id", ondelete="SET NULL"), nullable=True)
+    active = Column(Boolean, nullable=False, default=True)
+    granted_at = Column(DateTime(timezone=True), nullable=False, default=utcnow)
+    revoked_at = Column(DateTime(timezone=True), nullable=True)
+
+
+class LeaderboardScore(Base):
+    __tablename__ = "leaderboard_scores"
+
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    global_score = Column(BigInteger, nullable=False, default=0)
+    matches_played = Column(Integer, nullable=False, default=0)
+    updated_at = Column(DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow)

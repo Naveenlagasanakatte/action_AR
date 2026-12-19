@@ -71,11 +71,14 @@ type PlayerState struct {
 	ProtectUntilMs    int64
 	PosX, PosY, PosZ  int16
 	HasPose           bool
-	Kills             int
-	Deaths            int
-	ShotsFired        int
-	ShotsHit          int
-	Trust             anticheat.TrustTracker
+	Kills                  int
+	Deaths                 int
+	ShotsFired             int
+	ShotsHit               int
+	TacticalItem           uint8
+	TacticalCharges        uint8
+	TacticalCooldownUntilMs int64
+	Trust                  anticheat.TrustTracker
 	Hist              [HistoryRingLen]PlayerHistSnap
 	HistHead          int
 	HistCount         int
@@ -97,11 +100,12 @@ type RoomState struct {
 }
 
 type OutEvent struct {
-	Kind        proto.MsgType
-	ShotAck     proto.ShotAck
-	DamageEvent proto.DamageEvent
-	Respawn     proto.Respawn
-	TargetSlot  uint8
+	Kind          proto.MsgType
+	ShotAck       proto.ShotAck
+	DamageEvent   proto.DamageEvent
+	Respawn       proto.Respawn
+	TacticalEvent proto.TacticalEvent
+	TargetSlot    uint8
 }
 
 func NewRoomState(matchID, mode string, expected int, cfg config.Config, seed int64) *RoomState {
@@ -136,6 +140,8 @@ func (r *RoomState) AddOrReconnectPlayer(userID, team string, lo []uint8, nowMs 
 	p.HP = 100
 	p.Shield = 50
 	p.Alive = true
+	p.TacticalItem = 0
+	p.TacticalCharges = 3
 	p.Trust = anticheat.NewTrustTracker()
 	p.LoadoutCount = min(3, len(lo))
 	for i := 0; i < p.LoadoutCount; i++ {
@@ -393,4 +399,76 @@ func abs64(v int64) int64 {
 		return -v
 	}
 	return v
+}
+
+// HandleTacticalUse validates ownership, charges, cooldown, alive state, and match phase
+// before applying authoritative tactical item effects (0=emp_grenade, 1=rocket, 2=shield_boost).
+func (r *RoomState) HandleTacticalUse(slot uint8, msg proto.TacticalUse, nowMs int64, events []OutEvent) []OutEvent {
+	p := r.findPlayer(slot)
+	if p == nil || r.Phase != PhasePlaying || !p.Alive || msg.TacticalIdx > 2 || msg.TacticalIdx != p.TacticalItem {
+		return append(events, OutEvent{
+			Kind:       proto.MsgTacticalEvent,
+			TargetSlot: slot,
+			TacticalEvent: proto.TacticalEvent{
+				CasterSlot:  slot,
+				TacticalIdx: msg.TacticalIdx,
+				Result:      3, // Invalid
+			},
+		})
+	}
+	if p.TacticalCharges == 0 {
+		return append(events, OutEvent{
+			Kind:       proto.MsgTacticalEvent,
+			TargetSlot: slot,
+			TacticalEvent: proto.TacticalEvent{
+				CasterSlot:  slot,
+				TacticalIdx: msg.TacticalIdx,
+				Result:      2, // NoCharge
+			},
+		})
+	}
+	if nowMs < p.TacticalCooldownUntilMs {
+		rem := uint16(min(65535, int(p.TacticalCooldownUntilMs-nowMs)))
+		return append(events, OutEvent{
+			Kind:       proto.MsgTacticalEvent,
+			TargetSlot: slot,
+			TacticalEvent: proto.TacticalEvent{
+				CasterSlot:  slot,
+				TacticalIdx: msg.TacticalIdx,
+				Result:      1, // Cooldown
+				CooldownMs:  rem,
+			},
+		})
+	}
+
+	var cooldownMs uint16
+	var magnitude uint16
+	switch msg.TacticalIdx {
+	case 0: // emp_grenade
+		cooldownMs = 12000
+		magnitude = 35
+	case 1: // rocket
+		cooldownMs = 15000
+		magnitude = 75
+	case 2: // shield_boost
+		cooldownMs = 18000
+		magnitude = 50
+		p.Shield = min(100, p.Shield+int(magnitude))
+	}
+
+	p.TacticalCharges--
+	p.TacticalCooldownUntilMs = nowMs + int64(cooldownMs)
+
+	return append(events, OutEvent{
+		Kind:       proto.MsgTacticalEvent,
+		TargetSlot: slot,
+		TacticalEvent: proto.TacticalEvent{
+			CasterSlot:   slot,
+			TacticalIdx:  msg.TacticalIdx,
+			Result:       0, // Activated
+			CooldownMs:   cooldownMs,
+			Magnitude:    magnitude,
+			AffectedSlot: slot,
+		},
+	})
 }

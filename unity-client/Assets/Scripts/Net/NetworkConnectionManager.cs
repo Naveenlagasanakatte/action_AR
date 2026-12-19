@@ -210,6 +210,21 @@ namespace LightWars.Net
             return SendReliableEmpty(ProtoMsgType.RespawnRequest);
         }
 
+        public bool SendTacticalUse(byte tacticalIdx, ushort aimYaw)
+        {
+            if (State != NetworkConnectionState.Connected || !_session.IsSessionActive) return false;
+            using (PerfMarkers.NetSend.Auto())
+            {
+                ProtoHeader h = BuildHeader(reliable: true);
+                int len = NetworkMessageSerializer.EncodeTacticalUse(_sendBuffer, h, new ProtoTacticalUse
+                {
+                    TacticalIdx = tacticalIdx,
+                    AimYaw = aimYaw
+                });
+                return SendReliableBuffer(h.Seq, len);
+            }
+        }
+
         private bool SendReliableEmpty(ProtoMsgType type)
         {
             if (State != NetworkConnectionState.Connected && type != ProtoMsgType.Leave) return false;
@@ -421,6 +436,13 @@ namespace LightWars.Net
                         // Server broadcasts per-slot or embeds slot in upper bits if extended; fallback to slot 0 if single-slot
                         byte slot = (byte)(h.Flags >> 1);
                         _sync.ApplyRemotePlayerState(slot, ps, nowSec);
+                    }
+                    break;
+
+                case ProtoMsgType.TacticalEvent:
+                    if (NetworkMessageSerializer.TryDecodeTacticalEvent(_recvBuffer, payloadOffset, payloadLen, out ProtoTacticalEvent tac))
+                    {
+                        _dispatcher.DispatchTacticalEvent(tac);
                     }
                     break;
 

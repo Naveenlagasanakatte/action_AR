@@ -23,7 +23,9 @@ namespace LightWars.Net
         Equip = 15,
         MatchState = 16,
         Leave = 17,
-        Kick = 18
+        Kick = 18,
+        TacticalUse = 19,
+        TacticalEvent = 20
     }
 
     public enum ProtoDecodeError : byte
@@ -59,6 +61,16 @@ namespace LightWars.Net
     public struct ProtoKick { public byte Reason; }
     public struct ProtoEquip { public byte WeaponIdx; }
     public struct ProtoRespawn { public byte PlayerId; public ushort SpawnProtectionMs; }
+    public struct ProtoTacticalUse { public byte TacticalIdx; public ushort AimYaw; }
+    public struct ProtoTacticalEvent
+    {
+        public byte CasterSlot;
+        public byte TacticalIdx;
+        public byte Result;
+        public ushort CooldownMs;
+        public ushort Magnitude;
+        public byte AffectedSlot;
+    }
 
     public struct ProtoPlayerState
     {
@@ -182,7 +194,7 @@ namespace LightWars.Net
                 error = ProtoDecodeError.TrailingBytes;
                 return false;
             }
-            if ((byte)h.Type < (byte)ProtoMsgType.Hello || (byte)h.Type > (byte)ProtoMsgType.Kick)
+            if ((byte)h.Type < (byte)ProtoMsgType.Hello || (byte)h.Type > (byte)ProtoMsgType.TacticalEvent)
             {
                 error = ProtoDecodeError.UnknownType;
                 return false;
@@ -434,6 +446,54 @@ namespace LightWars.Net
                 };
                 pos += 10;
             }
+            return true;
+        }
+
+        public static int EncodeTacticalUse(byte[] dst, ProtoHeader h, in ProtoTacticalUse m)
+        {
+            h.Type = ProtoMsgType.TacticalUse;
+            h.Flags |= FlagReliable;
+            h.PayloadLen = 3;
+            EncodeHeader(dst, 0, h);
+            dst[HeaderSize + 0] = m.TacticalIdx;
+            WriteU16(dst, HeaderSize + 1, m.AimYaw);
+            return HeaderSize + 3;
+        }
+
+        public static bool TryDecodeTacticalUse(byte[] src, int payloadOffset, int payloadLen, out ProtoTacticalUse m)
+        {
+            m = default;
+            if (payloadLen != 3) return false;
+            m.TacticalIdx = src[payloadOffset + 0];
+            m.AimYaw = ReadU16(src, payloadOffset + 1);
+            return true;
+        }
+
+        public static int EncodeTacticalEvent(byte[] dst, ProtoHeader h, in ProtoTacticalEvent m)
+        {
+            h.Type = ProtoMsgType.TacticalEvent;
+            h.Flags |= FlagReliable;
+            h.PayloadLen = 8;
+            EncodeHeader(dst, 0, h);
+            dst[HeaderSize + 0] = m.CasterSlot;
+            dst[HeaderSize + 1] = m.TacticalIdx;
+            dst[HeaderSize + 2] = m.Result;
+            WriteU16(dst, HeaderSize + 3, m.CooldownMs);
+            WriteU16(dst, HeaderSize + 5, m.Magnitude);
+            dst[HeaderSize + 7] = m.AffectedSlot;
+            return HeaderSize + 8;
+        }
+
+        public static bool TryDecodeTacticalEvent(byte[] src, int payloadOffset, int payloadLen, out ProtoTacticalEvent m)
+        {
+            m = default;
+            if (payloadLen != 8) return false;
+            m.CasterSlot = src[payloadOffset + 0];
+            m.TacticalIdx = src[payloadOffset + 1];
+            m.Result = src[payloadOffset + 2];
+            m.CooldownMs = ReadU16(src, payloadOffset + 3);
+            m.Magnitude = ReadU16(src, payloadOffset + 5);
+            m.AffectedSlot = src[payloadOffset + 7];
             return true;
         }
 

@@ -71,5 +71,15 @@ namespace LightWars.Net
             _bus.Publish(new MatchStateUpdatedEvent(
                 phase, remainingSec, playerCount, localKills, localDeaths, winnerTeamOrSlot));
         }
+
+        public void DispatchTacticalEvent(in ProtoTacticalEvent evt)
+        {
+            _bus.Publish(new TacticalActivatedEvent(
+                evt.CasterSlot,
+                (TacticalItemType)evt.TacticalIdx,
+                (TacticalUseResult)evt.Result,
+                evt.CooldownMs * 0.001f,
+                evt.Magnitude));
+        }
     }
 }

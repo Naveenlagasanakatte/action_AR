@@ -24,6 +24,7 @@ class ErrorCode(str, Enum):
     RATE_LIMITED = "rate_limited"
     PAYLOAD_TOO_LARGE = "payload_too_large"
     CODE_SPACE_EXHAUSTED = "code_space_exhausted"
+    CONFLICT = "conflict"
     INTERNAL_ERROR = "internal_error"
 
 

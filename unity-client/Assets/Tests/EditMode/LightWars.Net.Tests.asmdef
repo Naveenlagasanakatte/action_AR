@@ -4,6 +4,7 @@
   "references": [
     "LightWars.Core",
     "LightWars.Net",
+    "LightWars.Combat",
     "LightWars.Vision",
     "LightWars.Meta",
     "UnityEngine.TestRunner",

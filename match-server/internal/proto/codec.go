@@ -34,6 +34,8 @@ const (
 	MsgMatchState     MsgType = 16
 	MsgLeave          MsgType = 17
 	MsgKick           MsgType = 18
+	MsgTacticalUse    MsgType = 19
+	MsgTacticalEvent  MsgType = 20
 )
 
 var (
@@ -127,6 +129,20 @@ type Equip struct {
 
 type Kick struct {
 	Reason uint8
+}
+
+type TacticalUse struct {
+	TacticalIdx uint8  // 0=emp_grenade, 1=rocket, 2=shield_boost
+	AimYaw      uint16 // quantized [0..65535]
+}
+
+type TacticalEvent struct {
+	CasterSlot   uint8
+	TacticalIdx  uint8
+	Result       uint8 // 0=Activated, 1=Cooldown, 2=NoCharge, 3=Invalid
+	CooldownMs   uint16
+	Magnitude    uint16
+	AffectedSlot uint8
 }
 
 type MatchPlayerSnap struct {
@@ -384,4 +400,58 @@ func AppendMatchState(dst []byte, h Header, m MatchState) []byte {
 		pos += 10
 	}
 	return dst
+}
+
+func AppendTacticalUse(dst []byte, h Header, m TacticalUse) []byte {
+	h.Type = MsgTacticalUse
+	h.Flags |= FlagReliable
+	h.PayloadLen = 3
+	off := len(dst)
+	dst = dst[:off+HeaderSize+3]
+	EncodeHeader(dst[off:], h)
+	b := dst[off+HeaderSize:]
+	b[0] = m.TacticalIdx
+	binary.LittleEndian.PutUint16(b[1:3], m.AimYaw)
+	return dst
+}
+
+func DecodeTacticalUse(p []byte) (TacticalUse, error) {
+	if len(p) != 3 {
+		return TacticalUse{}, ErrMalformed
+	}
+	return TacticalUse{
+		TacticalIdx: p[0],
+		AimYaw:      binary.LittleEndian.Uint16(p[1:3]),
+	}, nil
+}
+
+func AppendTacticalEvent(dst []byte, h Header, m TacticalEvent) []byte {
+	h.Type = MsgTacticalEvent
+	h.Flags |= FlagReliable
+	h.PayloadLen = 8
+	off := len(dst)
+	dst = dst[:off+HeaderSize+8]
+	EncodeHeader(dst[off:], h)
+	b := dst[off+HeaderSize:]
+	b[0] = m.CasterSlot
+	b[1] = m.TacticalIdx
+	b[2] = m.Result
+	binary.LittleEndian.PutUint16(b[3:5], m.CooldownMs)
+	binary.LittleEndian.PutUint16(b[5:7], m.Magnitude)
+	b[7] = m.AffectedSlot
+	return dst
+}
+
+func DecodeTacticalEvent(p []byte) (TacticalEvent, error) {
+	if len(p) != 8 {
+		return TacticalEvent{}, ErrMalformed
+	}
+	return TacticalEvent{
+		CasterSlot:   p[0],
+		TacticalIdx:  p[1],
+		Result:       p[2],
+		CooldownMs:   binary.LittleEndian.Uint16(p[3:5]),
+		Magnitude:    binary.LittleEndian.Uint16(p[5:7]),
+		AffectedSlot: p[7],
+	}, nil
 }

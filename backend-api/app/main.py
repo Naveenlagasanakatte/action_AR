@@ -14,7 +14,7 @@ from app.deps import Clock
 from app.domain.tokens import AccessTokenService, MatchTicketService
 from app.errors import ApiError, ErrorCode, api_error_handler, problem_response, validation_error_handler
 from app.logging_config import configure_logging, request_id_ctx, user_id_ctx
-from app.routers import auth, config_routes, health, matches, me, rooms, weapons
+from app.routers import auth, config_routes, health, iap, leaderboards, matches, me, rooms, weapons
 from app.services.auth_service import AppleIdentityVerifier, FakeIdentityVerifier, GooglePlayGamesIdentityVerifier
 from app.services.rate_limiter import RateLimiter
 from app.services.room_service import StaticDirectory
@@ -125,6 +125,8 @@ def create_app(settings: Settings | None = None, init_infra: bool = True) -> Fas
     app.include_router(weapons.router)
     app.include_router(rooms.router)
     app.include_router(matches.router)
+    app.include_router(leaderboards.router)
+    app.include_router(iap.router)
     return app
 
 

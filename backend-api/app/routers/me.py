@@ -1,4 +1,5 @@
 import re
+import uuid
 from typing import Literal
 
 from fastapi import APIRouter, Depends
@@ -11,6 +12,7 @@ from app.domain.progression import compute_progression, derive_unlocked_weapons
 from app.errors import ApiError, ErrorCode
 from app.repositories.match_repo import MatchRepository
 from app.services.auth_service import AuthService
+from app.services.economy_service import EconomyService
 
 router = APIRouter(prefix="/v1/me", tags=["Player"])
 _SKIN_RE = re.compile(r"^[a-z0-9_]{1,64}$")
@@ -19,6 +21,11 @@ _SKIN_RE = re.compile(r"^[a-z0-9_]{1,64}$")
 class UpdateProfileRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     display_name: str = Field(min_length=1, max_length=32)
+
+
+class ClaimRewardRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    reward_id: uuid.UUID
 
 
 class PutLoadoutRequest(BaseModel):
@@ -88,6 +95,104 @@ async def get_stats(
     return await MatchRepository(db).get_user_stats_aggregate(user.id)
 
 
+@router.get("/profile", summary="Get full player profile, progression, inventory, and stats")
+async def get_profile(
+    user=Depends(get_current_user),
+    db: AsyncSession = Depends(get_db_session),
+    clock: Clock = Depends(get_clock),
+) -> dict:
+    prog = compute_progression(user.xp)
+    eco = EconomyService(db)
+    inv = await eco.get_inventory(user, clock.now())
+    stats = await MatchRepository(db).get_user_stats_aggregate(user.id)
+    rewards = await eco.list_rewards(user.id)
+    pending_count = sum(1 for r in rewards if r["status"] == "pending")
+    return {
+        "id": str(user.id),
+        "username": user.display_name,
+        "level": prog.level,
+        "xp": prog.xp,
+        "xp_into_level": prog.xp_into_level,
+        "xp_for_next": prog.xp_for_next,
+        "coins": user.coins,
+        "active_loadout_slot": getattr(user, "active_loadout_slot", 1),
+        "pending_rewards_count": pending_count,
+        "unlocked_weapons": inv["weapons"],
+        "unlocked_tacticals": inv["tacticals"],
+        "unlocked_skins": inv["skins"],
+        "stats": stats,
+        "created_at": user.created_at.isoformat(),
+    }
+
+
+@router.get("/inventory", summary="Get player's owned weapons, tacticals, and skins")
+async def get_inventory(
+    user=Depends(get_current_user),
+    db: AsyncSession = Depends(get_db_session),
+    clock: Clock = Depends(get_clock),
+) -> dict:
+    return await EconomyService(db).get_inventory(user, clock.now())
+
+
+@router.get("/rewards", summary="List player progression and match rewards")
+async def list_rewards(
+    user=Depends(get_current_user),
+    db: AsyncSession = Depends(get_db_session),
+) -> dict:
+    return {"rewards": await EconomyService(db).list_rewards(user.id)}
+
+
+@router.post("/rewards/claim", summary="Claim a pending reward idempotently")
+async def claim_reward(
+    body: ClaimRewardRequest,
+    user=Depends(get_current_user),
+    db: AsyncSession = Depends(get_db_session),
+    clock: Clock = Depends(get_clock),
+) -> dict:
+    return await EconomyService(db).claim_reward(user, body.reward_id, clock.now())
+
+
+@router.get("/loadouts", summary="Get all 3 player loadout slots")
+async def list_loadouts(
+    user=Depends(get_current_user),
+    db: AsyncSession = Depends(get_db_session),
+) -> dict:
+    repo = MatchRepository(db)
+    slots = []
+    for slot in (1, 2, 3):
+        row = await repo.get_loadout(user.id, slot)
+        if row is None:
+            slots.append({"slot_index": slot, "weapon_id": "pistol", "tactical_item": "emp_grenade", "skin_id": "default"})
+        else:
+            slots.append({"slot_index": row.slot_index, "weapon_id": row.weapon_id, "tactical_item": row.tactical_item, "skin_id": row.skin_id})
+    return {"active_slot": getattr(user, "active_loadout_slot", 1), "loadouts": slots}
+
+
+@router.get("/loadouts/current", summary="Get active loadout")
+async def get_current_loadout(
+    user=Depends(get_current_user),
+    db: AsyncSession = Depends(get_db_session),
+) -> dict:
+    slot = getattr(user, "active_loadout_slot", 1)
+    row = await MatchRepository(db).get_loadout(user.id, slot)
+    if row is None:
+        return {"slot_index": slot, "weapon_id": "pistol", "tactical_item": "emp_grenade", "skin_id": "default"}
+    return {"slot_index": row.slot_index, "weapon_id": row.weapon_id, "tactical_item": row.tactical_item, "skin_id": row.skin_id}
+
+
+@router.put("/loadouts/current", summary="Update active loadout with ownership validation")
+async def put_current_loadout(
+    body: PutLoadoutRequest,
+    user=Depends(get_current_user),
+    db: AsyncSession = Depends(get_db_session),
+    clock: Clock = Depends(get_clock),
+) -> dict:
+    slot = getattr(user, "active_loadout_slot", 1)
+    return await EconomyService(db).validate_and_save_loadout(
+        user, slot, body.weapon_id, body.tactical_item, body.skin_id, clock.now()
+    )
+
+
 @router.get("/loadouts/{slot}", summary="Get loadout slot (1-3)")
 async def get_loadout(
     slot: int,
@@ -108,20 +213,11 @@ async def put_loadout(
     body: PutLoadoutRequest,
     user=Depends(get_current_user),
     db: AsyncSession = Depends(get_db_session),
+    clock: Clock = Depends(get_clock),
 ) -> dict:
-    if not (1 <= slot <= 3):
-        raise ApiError(422, ErrorCode.VALIDATION_ERROR, "Invalid Slot", "Slot must be 1..3.")
     if not _SKIN_RE.match(body.skin_id):
         raise ApiError(422, ErrorCode.VALIDATION_ERROR, "Invalid Skin ID", "Invalid skin_id format.")
-
-    repo = MatchRepository(db)
-    weapon = await repo.get_weapon(body.weapon_id)
-    if weapon is None:
-        raise ApiError(404, ErrorCode.NOT_FOUND, "Weapon Not Found", f"Unknown weapon '{body.weapon_id}'.")
-
-    prog = compute_progression(user.xp)
-    if weapon.unlock_level > prog.level:
-        raise ApiError(403, ErrorCode.FORBIDDEN, "Weapon Locked", f"Weapon requires level {weapon.unlock_level}.")
-
-    row = await repo.upsert_loadout(user.id, slot, body.weapon_id, body.tactical_item, body.skin_id)
-    return {"slot_index": row.slot_index, "weapon_id": row.weapon_id, "tactical_item": row.tactical_item, "skin_id": row.skin_id}
+    saved = await EconomyService(db).validate_and_save_loadout(
+        user, slot, body.weapon_id, body.tactical_item, body.skin_id, clock.now()
+    )
+    return {"slot_index": saved["slot"], "weapon_id": saved["weapon_id"], "tactical_item": saved["tactical_item"], "skin_id": saved["skin_id"]}

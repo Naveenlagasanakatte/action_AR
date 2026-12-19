@@ -5,17 +5,24 @@ from datetime import datetime
 from typing import Any, Dict, List
 
 from app.config import Settings
+from app.db.models import User
+from app.domain.economy import compute_match_coins
+from app.domain.leaderboard import compute_leaderboard_points
+from app.domain.mvp import MvpCandidate, select_mvp
 from app.domain.scoring import compute_pvp_xp, compute_solo_xp
 from app.errors import ApiError, ErrorCode
 from app.repositories.match_repo import MatchRepository
 from app.repositories.room_repo import RedisRoomRepository
+from app.services.economy_service import EconomyService
+from app.services.leaderboard_service import LeaderboardService
 
 
 class MatchService:
-    def __init__(self, repo: MatchRepository, room_repo: RedisRoomRepository | None, settings: Settings) -> None:
+    def __init__(self, repo: MatchRepository, room_repo: RedisRoomRepository | None, settings: Settings, redis_client: Any = None) -> None:
         self._repo = repo
         self._rooms = room_repo
         self._settings = settings
+        self._redis = redis_client
 
     @staticmethod
     def verify_hmac_signature(
@@ -86,6 +93,23 @@ class MatchService:
         duration_s = max(0, int((ended_at - started_at).total_seconds()))
         grants: Dict[str, int] = {}
 
+        mvp_candidates = [
+            MvpCandidate(
+                user_id=str(p["user_id"]),
+                kills=p["kills"],
+                deaths=p["deaths"],
+                assists=0,
+                shots_fired=p["shots_fired"],
+                shots_hit=p["shots_hit"],
+                won=(winner_team is not None and p["team_id"] == winner_team),
+                flagged=p["flagged"],
+            )
+            for p in players
+        ]
+        mvp_user_id = select_mvp(mvp_candidates)
+        eco = EconomyService(self._repo._db)
+        lb = LeaderboardService(self._repo._db, self._redis)
+
         for p in players:
             uid = str(p["user_id"])
             if uid not in roster_map:
@@ -99,6 +123,9 @@ class MatchService:
                 p["kills"], won, p["shots_fired"], p["shots_hit"], duration_s, p["flagged"],
                 self._settings.pvp_match_xp_cap, self._settings.pvp_min_duration_s,
             )
+            is_mvp = mvp_user_id == uid
+            coins = compute_match_coins(won, p["kills"], is_mvp) if not p["flagged"] else 0
+
             stat.kills = p["kills"]
             stat.deaths = p["deaths"]
             stat.shots_fired = p["shots_fired"]
@@ -106,12 +133,30 @@ class MatchService:
             stat.flagged = p["flagged"]
             stat.xp_awarded = xp
             grants[uid] = xp
-            await self._repo.add_user_xp(uuid.UUID(uid), xp)
+
+            uid_obj = uuid.UUID(uid)
+            user_obj = await self._repo._db.get(User, uid_obj) if hasattr(self._repo, "_db") else None
+            if user_obj is not None:
+                old_xp = user_obj.xp
+                user_obj.xp += xp
+                user_obj.coins += coins
+                await eco.grant_idempotent_reward(
+                    uid_obj, "match", str(match_id), "xp_coins",
+                    {"xp": xp, "coins": coins, "is_mvp": is_mvp}, ended_at, auto_claim=True,
+                )
+                await eco.process_level_ups(user_obj, old_xp, user_obj.xp, ended_at)
+            else:
+                await self._repo.add_user_xp(uid_obj, xp)
+
+            pts = compute_leaderboard_points(p["kills"], won, p["shots_fired"], p["shots_hit"], p["flagged"])
+            await lb.record_match_score(match_id, uid_obj, pts, ended_at)
 
         match.winner_team = winner_team
+        match.mvp_user_id = uuid.UUID(mvp_user_id) if mvp_user_id else None
+        match.duration_s = duration_s
         match.ended_at = ended_at
 
         if self._rooms is not None and match.room_code:
             await self._rooms.close_room(match.room_code)
 
-        return {"match_id": str(match_id), "idempotent_replay": False, "grants": grants}
+        return {"match_id": str(match_id), "idempotent_replay": False, "mvp_user_id": mvp_user_id, "grants": grants}

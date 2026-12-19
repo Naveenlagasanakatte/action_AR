@@ -7,8 +7,8 @@
 - `LightWars.Solo.Tests`: `SpawnPlannerTests`, `DroneStateMachineTests`, `WaveDirectorTests`, `BossWardenTests`, `HitResolutionTests`, `PlayerVitalsAndScoringTests`
 - `LightWars.Vision.Tests`: `CoordinateAndLatencyTests`, `PostprocessorAndTrackerTests`, `HitEvaluatorTests`, `VisionPipelineAndGateTests`
 - `LightWars.Perf.Tests`: `GovernorCoreTests`, `ThermalAndRefreshTests`
-- `LightWars.Net.Tests`: `NetworkSerializerTests`, `SequencerAndAckTests`, `SessionReconnectAndSyncTests`, `TargetAttributorAndAuthTests` (see [NETWORK_TESTING.md](file:///d:/my%20code/mygame/docs/NETWORK_TESTING.md))
+- `LightWars.Net.Tests`: `NetworkSerializerTests`, `SequencerAndAckTests`, `SessionReconnectAndSyncTests`, `TargetAttributorAndAuthTests`, `Phase10EconomyAndLoadoutTests`, `TacticalProtocolTests` (see [NETWORK_TESTING.md](file:///d:/my%20code/mygame/docs/NETWORK_TESTING.md))
 
 ## Backend & Match Server
-- FastAPI (`/backend-api`): `pytest`
+- FastAPI (`/backend-api`): `pytest` (includes `test_phase10_economy_iap.py`)
 - Go Match Server (`/match-server`): `go test -race ./...`

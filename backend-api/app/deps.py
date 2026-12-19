@@ -84,10 +84,11 @@ async def get_room_service(request: Request, db: AsyncSession = Depends(get_db_s
 
 
 async def get_match_service(request: Request, db: AsyncSession = Depends(get_db_session)) -> MatchService:
+    redis_client = getattr(request.app.state, "redis", None)
     room_repo = getattr(request.app.state, "room_repo", None)
-    if room_repo is None and getattr(request.app.state, "redis", None) is not None:
-        room_repo = RedisRoomRepository(request.app.state.redis, request.app.state.settings.room_max_ttl_seconds)
-    return MatchService(MatchRepository(db), room_repo, request.app.state.settings)
+    if room_repo is None and redis_client is not None:
+        room_repo = RedisRoomRepository(redis_client, request.app.state.settings.room_max_ttl_seconds)
+    return MatchService(MatchRepository(db), room_repo, request.app.state.settings, redis_client=redis_client)
 
 
 def get_rate_limiter(request: Request) -> RateLimiter:
