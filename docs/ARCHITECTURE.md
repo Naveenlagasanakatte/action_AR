@@ -53,3 +53,8 @@ flowchart LR
 - Server-authoritative XP, level-ups, coin payouts, MVP selection, inventory, 3-slot loadouts, Redis-backed leaderboards (with PostgreSQL durable reconciliation), and IAP receipt verification live in FastAPI (`/v1/me/*`, `/v1/weapons/*/unlock`, `/v1/leaderboards/*`, `/v1/iap/*`).
 - Go match-server validates tactical item ownership, charges, and cooldowns (`MsgTacticalUse = 19`, `MsgTacticalEvent = 20`).
 - See [BALANCE.md](file:///d:/my%20code/mygame/docs/BALANCE.md) and [PHASE_10.md](file:///d:/my%20code/mygame/docs/PHASE_10.md).
+
+## 6. Phase 11 UX, Safety Gate, Onboarding & Accessibility
+- `NavigationService` (`LightWars.Meta`) enforces `Splash -> Onboarding -> HomeHub -> ModeSelection -> SafetyGate -> Calibration -> InGameHud`.
+- `RuntimeSafetyGuard` (`LightWars.AR`) locks gameplay on tracking loss, low light, camera interruption, thermal critical, or app backgrounding.
+- See [UI_ARCHITECTURE.md](file:///d:/my%20code/mygame/docs/UI_ARCHITECTURE.md), [SAFETY_AND_PRIVACY.md](file:///d:/my%20code/mygame/docs/SAFETY_AND_PRIVACY.md), and [PHASE_11.md](file:///d:/my%20code/mygame/docs/PHASE_11.md).
