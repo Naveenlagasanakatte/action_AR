@@ -1,6 +1,7 @@
 using System.Text;
 using LightWars.AR.Camera;
 using LightWars.AR.Lighting;
+using LightWars.AR.Realism;
 using LightWars.AR.Session;
 using LightWars.Core;
 using Unity.Collections;
@@ -17,7 +18,13 @@ namespace LightWars.AR.DebugTools
     {
         [SerializeField] private CameraFrameProvider frameProvider;
         [SerializeField] private LightMonitor lightMonitor;
+        [SerializeField] private AROcclusionController occlusionController;
         [SerializeField] private bool showThumbnail = true;
+
+        public void ToggleDepthDebugView()
+        {
+            if (occlusionController != null) occlusionController.DepthDebugView = !occlusionController.DepthDebugView;
+        }
 
         private bool _visible;
         private float _smoothedFps = 60f;
@@ -118,6 +125,11 @@ namespace LightWars.AR.DebugTools
             {
                 _sb.Append("Depth: ").Append(_capabilities.IsDepthSupported)
                    .Append(" | Planes: ").Append(_capabilities.IsPlaneDetectionSupported).Append('\n');
+            }
+            if (occlusionController != null)
+            {
+                _sb.Append("Occ: ").Append(occlusionController.UsingDepthOcclusion ? "EnvDepth" : "PlaneFallback")
+                   .Append(occlusionController.DepthDebugView ? " [DEPTH DBG]" : "").Append('\n');
             }
             _sb.Append("Thermal: Nominal (placeholder)");
 

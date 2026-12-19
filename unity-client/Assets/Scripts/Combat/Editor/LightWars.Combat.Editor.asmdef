@@ -3,8 +3,12 @@
   "rootNamespace": "LightWars.Combat.Editor",
   "references": [
     "LightWars.Core",
+    "LightWars.AR",
     "LightWars.Combat",
-    "LightWars.UI"
+    "LightWars.UI",
+    "Unity.XR.ARFoundation",
+    "Unity.XR.ARSubsystems",
+    "Unity.XR.CoreUtils"
   ],
   "includePlatforms": [
     "Editor"

@@ -5,14 +5,13 @@ All assets must be original, CC0, or explicitly licensed for commercial mobile d
 | Asset | Source | License | Used In |
 | :--- | :--- | :--- | :--- |
 | `BlasterPlaceholder_TODO` (`~0.25m` primitive cube) | Original procedural Unity primitive | CC0 / Original | `WeaponRangeSceneCreator` (`BlasterViewmodel`) |
-| `Target_Drone_0.42m_TODO` (`0.42m` primitive sphere) | Original procedural Unity primitive | CC0 / Original | `WeaponRangeSceneCreator` |
-| `Target_Human_1.75m_TODO` (`1.75m` primitive capsule) | Original procedural Unity primitive | CC0 / Original | `WeaponRangeSceneCreator` |
+| `Drone_Scout_0.30m_TODO` (`0.30m` primitive sphere) | Original procedural Unity primitive | CC0 / Original | `SoloSceneCreators` / `DroneVisualRig` |
+| `Drone_Gunner_0.45m_TODO` / `Heavy_0.60m_TODO` / `Warden_1.20m_TODO` | Original procedural Unity primitives | CC0 / Original | `DroneDefinition` |
 | `LaserBoltInstanced.shader` | Original HLSL shader | Project License (Original) | `BoltSystem` |
 | `HolographicHud.shader` | Original HLSL shader | Project License (Original) | `HudController` / `DiegeticAmmoDisplay` |
-| `sfx_shot_transient.wav` | `ProceduralAudioGenerator.cs` (synthesized sine sweep) | CC0 / Original | `WeaponAudioPlayer` |
-| `sfx_shot_body.wav` | `ProceduralAudioGenerator.cs` (synthesized sine sweep) | CC0 / Original | `WeaponAudioPlayer` |
-| `sfx_shot_tail.wav` | `ProceduralAudioGenerator.cs` (synthesized noise decay) | CC0 / Original | `WeaponAudioPlayer` |
-| `sfx_dry_fire.wav` | `ProceduralAudioGenerator.cs` (synthesized click) | CC0 / Original | `WeaponAudioPlayer` |
-| `sfx_reload_out.wav` | `ProceduralAudioGenerator.cs` (synthesized sweep) | CC0 / Original | `WeaponAudioPlayer` |
-| `sfx_reload_in.wav` | `ProceduralAudioGenerator.cs` (synthesized sweep) | CC0 / Original | `WeaponAudioPlayer` |
-| `sfx_reload_chamber.wav` | `ProceduralAudioGenerator.cs` (synthesized sweep) | CC0 / Original | `WeaponAudioPlayer` |
+| `DronePBRInstanced.shader` | Original HLSL shader | Project License (Original) | `DroneVisualRig` |
+| `PlaneOcclusionFallback.shader` | Original HLSL shader | Project License (Original) | `AROcclusionController` |
+| `ShadowCatcher.shader` | Original HLSL shader | Project License (Original) | Blob/contact shadows |
+| `ImpactDecal.shader` | Original HLSL shader | Project License (Original) | `ImpactDecalAndExplosionPool` |
+| `ExplosionLayer.shader` | Original HLSL shader | Project License (Original) | `ImpactDecalAndExplosionPool` |
+| `sfx_shot_*.wav`, `sfx_dry_fire.wav`, `sfx_reload_*.wav` | `ProceduralAudioGenerator.cs` (synthesized) | CC0 / Original | `WeaponAudioPlayer` / `DroneAudioPool` |
