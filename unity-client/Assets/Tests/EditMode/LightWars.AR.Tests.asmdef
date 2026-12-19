@@ -1,0 +1,29 @@
+{
+  "name": "LightWars.AR.Tests",
+  "rootNamespace": "LightWars.AR.Tests",
+  "references": [
+    "LightWars.Core",
+    "LightWars.AR",
+    "LightWars.AR.Editor",
+    "LightWars.UI",
+    "Unity.XR.ARFoundation",
+    "Unity.XR.ARSubsystems",
+    "UnityEngine.TestRunner",
+    "UnityEditor.TestRunner"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "nunit.framework.dll"
+  ],
+  "autoReferenced": false,
+  "defineConstraints": [
+    "UNITY_INCLUDE_TESTS"
+  ],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

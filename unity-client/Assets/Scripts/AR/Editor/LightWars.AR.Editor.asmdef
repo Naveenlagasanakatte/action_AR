@@ -1,0 +1,21 @@
+{
+  "name": "LightWars.AR.Editor",
+  "rootNamespace": "LightWars.AR.Editor",
+  "references": [
+    "LightWars.Core",
+    "LightWars.AR",
+    "Unity.XR.ARFoundation",
+    "Unity.XR.CoreUtils"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}
