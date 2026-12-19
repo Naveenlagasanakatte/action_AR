@@ -1,0 +1,71 @@
+name: Unity Client CI (Stub)
+
+# Disabled until Unity CI secrets are configured in GitHub Repository Settings:
+#   - UNITY_LICENSE  (Base64/XML contents of .ulf license file)
+#   - UNITY_EMAIL    (Unity account email)
+#   - UNITY_PASSWORD (Unity account password)
+# Remove `if: false` on each job once secrets are added.
+
+on:
+  push:
+    paths:
+      - "unity-client/**"
+      - ".github/workflows/unity.yml"
+  pull_request:
+    paths:
+      - "unity-client/**"
+      - ".github/workflows/unity.yml"
+
+jobs:
+  editmode-tests:
+    if: false
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - uses: game-ci/unity-test-runner@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: unity-client
+          unityVersion: 6000.0.32f1
+          testMode: EditMode
+
+  build-android:
+    if: false
+    needs: editmode-tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: unity-client
+          unityVersion: 6000.0.32f1
+          targetPlatform: Android
+
+  build-ios:
+    if: false
+    needs: editmode-tests
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: unity-client
+          unityVersion: 6000.0.32f1
+          targetPlatform: iOS

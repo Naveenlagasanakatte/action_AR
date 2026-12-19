@@ -1,0 +1,35 @@
+name: Match Server CI
+
+on:
+  push:
+    paths:
+      - "match-server/**"
+      - ".github/workflows/match-server.yml"
+  pull_request:
+    paths:
+      - "match-server/**"
+      - ".github/workflows/match-server.yml"
+
+jobs:
+  test-and-vet:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: match-server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+          cache-dependency-path: "match-server/go.mod"
+      - name: Check gofmt
+        run: |
+          UNFORMATTED=$(gofmt -l .)
+          if [ -n "$UNFORMATTED" ]; then
+            echo "Unformatted Go files: $UNFORMATTED"
+            exit 1
+          fi
+      - name: Run go vet
+        run: go vet ./...
+      - name: Run go test with race detector
+        run: go test -race -v ./...

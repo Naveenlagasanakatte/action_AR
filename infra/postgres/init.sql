@@ -1,0 +1,2 @@
+-- Light Wars AR Postgres schema placeholder.
+-- Phase 7 adds authoritative player, ledger, receipt, and match tables.

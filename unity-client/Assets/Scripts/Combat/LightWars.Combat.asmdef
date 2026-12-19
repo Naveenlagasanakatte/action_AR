@@ -1,0 +1,17 @@
+{
+  "name": "LightWars.Combat",
+  "rootNamespace": "LightWars.Combat",
+  "references": [
+    "LightWars.Core",
+    "LightWars.AR"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

@@ -1,0 +1,36 @@
+name: Compose Smoke Test
+
+on:
+  push:
+    paths:
+      - "backend-api/**"
+      - "match-server/**"
+      - "infra/**"
+      - "docker-compose.yml"
+      - ".github/workflows/compose-smoke.yml"
+  pull_request:
+    paths:
+      - "backend-api/**"
+      - "match-server/**"
+      - "infra/**"
+      - "docker-compose.yml"
+      - ".github/workflows/compose-smoke.yml"
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create .env from template
+        run: cp .env.example .env
+      - name: Start stack
+        run: docker compose up -d --build --wait
+      - name: Verify backend /health and /ready
+        run: |
+          curl -fsS http://localhost:8000/health
+          curl -fsS http://localhost:8000/ready
+      - name: Verify UDP echo
+        run: python3 infra/scripts/udp_smoke.py
+      - name: Tear down stack
+        if: always()
+        run: docker compose down -v
