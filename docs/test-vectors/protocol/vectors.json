@@ -1,0 +1,16 @@
+{
+  "protocol_version": 1,
+  "header_size": 23,
+  "vectors": [
+    {
+      "name": "ping",
+      "hex": "574c0106000000000000000000010000000000000008008096980000000000",
+      "notes": "magic=0x4C57 LE, ver=1, type=6(Ping), flags=0, sessionId=0, seq=1, ack=0, ackBits=0, payloadLen=8, clientTimeNs=10000000"
+    },
+    {
+      "name": "shot_claim",
+      "hex": "574c0103010100000000000000050004000300000011000a0000000002025a6401008096980000000000",
+      "notes": "type=3/9(ShotClaim), reliable=1, sessionId=1, seq=5, ack=4, ackBits=3, payloadLen=17: shotSeq=10, weaponIdx=0, targetId=2, hitZone=2, conf=90, distCm=356, ts=10000000"
+    }
+  ]
+}

@@ -78,9 +78,13 @@ def test_access_jwt_and_match_ticket_security():
     with pytest.raises(jwt.InvalidTokenError):
         svc.decode(none_tok, now)
 
-    # EdDSA match ticket + JWKS
+    # EdDSA match ticket + JWKS (including Phase 8 additive claims)
     tickets = MatchTicketService()
-    mt = tickets.issue("u1", "m1", "K9X4P2", "blue", "Player-1", now)
+    mt = tickets.issue("u1", "m1", "K9X4P2", "blue", "Player-1", now, mode="teams", cap=6, players=4, lo=["pistol", "smg"])
     verified = tickets.verify(mt)
     assert verified["aud"] == "lightwars-match"
+    assert verified["mode"] == "teams"
+    assert verified["cap"] == 6
+    assert verified["players"] == 4
+    assert verified["lo"] == ["pistol", "smg"]
     assert tickets.jwks()["keys"][0]["alg"] == "EdDSA"

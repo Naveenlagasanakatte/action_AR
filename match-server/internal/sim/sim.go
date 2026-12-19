@@ -1,0 +1,396 @@
+package sim
+
+import (
+	"math"
+	"math/rand"
+	"time"
+
+	"github.com/lightwars/lightwars/match-server/internal/anticheat"
+	"github.com/lightwars/lightwars/match-server/internal/config"
+	"github.com/lightwars/lightwars/match-server/internal/proto"
+	"github.com/lightwars/lightwars/match-server/internal/weapons"
+)
+
+type Clock interface {
+	Now() time.Time
+}
+
+type MatchPhase uint8
+
+const (
+	PhaseWaiting   MatchPhase = 0
+	PhaseCountdown MatchPhase = 1
+	PhasePlaying   MatchPhase = 2
+	PhaseEnded     MatchPhase = 3
+	PhaseClosed    MatchPhase = 4
+)
+
+type DamageResolver interface {
+	ResolveDamage(baseDamage int, hitZone uint8) int
+}
+
+type DirectHitResolver struct{}
+
+func (DirectHitResolver) ResolveDamage(baseDamage int, hitZone uint8) int {
+	if hitZone == 2 {
+		return int(math.Floor(float64(baseDamage) * 1.5))
+	}
+	return baseDamage
+}
+
+const HistoryRingLen = 32 // >= 1.6s at 20 Hz
+
+type PlayerHistSnap struct {
+	TimeMs        int64
+	Alive         bool
+	Protected     bool
+	PosX, PosY, PosZ int16
+	HasPose       bool
+}
+
+type PlayerState struct {
+	Slot              uint8
+	UserID            string
+	Team              string
+	Connected         bool
+	DisconnectedAtMs  int64
+	Loadout           [3]uint8
+	LoadoutCount      int
+	EquippedWeapon    uint8
+	SwitchUntilMs     int64
+	Ammo              [8]uint16
+	ReloadingUntilMs  int64
+	LastShotClaimMs   int64
+	LastShotSeq       uint32
+	HasShot           bool
+	HP                int
+	Shield            int
+	Alive             bool
+	LastDamageMs      int64
+	RespawnAtMs       int64
+	ProtectUntilMs    int64
+	PosX, PosY, PosZ  int16
+	HasPose           bool
+	Kills             int
+	Deaths            int
+	ShotsFired        int
+	ShotsHit          int
+	Trust             anticheat.TrustTracker
+	Hist              [HistoryRingLen]PlayerHistSnap
+	HistHead          int
+	HistCount         int
+}
+
+type RoomState struct {
+	MatchID         string
+	Mode            string
+	ExpectedPlayers int
+	Phase           MatchPhase
+	PhaseStartMs    int64
+	PlayStartMs     int64
+	WinnerTeam      string
+	Players         [8]PlayerState
+	PlayerCount     int
+	Cfg             config.Config
+	Resolver        DamageResolver
+	RNG             *rand.Rand
+}
+
+type OutEvent struct {
+	Kind        proto.MsgType
+	ShotAck     proto.ShotAck
+	DamageEvent proto.DamageEvent
+	Respawn     proto.Respawn
+	TargetSlot  uint8
+}
+
+func NewRoomState(matchID, mode string, expected int, cfg config.Config, seed int64) *RoomState {
+	return &RoomState{
+		MatchID:         matchID,
+		Mode:            mode,
+		ExpectedPlayers: expected,
+		Phase:           PhaseWaiting,
+		Cfg:             cfg,
+		Resolver:        DirectHitResolver{},
+		RNG:             rand.New(rand.NewSource(seed)),
+	}
+}
+
+func (r *RoomState) AddOrReconnectPlayer(userID, team string, lo []uint8, nowMs int64) uint8 {
+	for i := 0; i < r.PlayerCount; i++ {
+		if r.Players[i].UserID == userID {
+			r.Players[i].Connected = true
+			return r.Players[i].Slot
+		}
+	}
+	if r.PlayerCount >= 8 {
+		return 0
+	}
+	slot := uint8(r.PlayerCount + 1)
+	p := &r.Players[r.PlayerCount]
+	r.PlayerCount++
+	p.Slot = slot
+	p.UserID = userID
+	p.Team = team
+	p.Connected = true
+	p.HP = 100
+	p.Shield = 50
+	p.Alive = true
+	p.Trust = anticheat.NewTrustTracker()
+	p.LoadoutCount = min(3, len(lo))
+	for i := 0; i < p.LoadoutCount; i++ {
+		p.Loadout[i] = lo[i]
+		if spec, ok := weapons.ByIndex(lo[i]); ok {
+			p.Ammo[lo[i]] = uint16(spec.MagSize)
+		}
+	}
+	if p.LoadoutCount > 0 {
+		p.EquippedWeapon = p.Loadout[0]
+	}
+	return slot
+}
+
+func (r *RoomState) StepTick(nowMs int64, dtMs int64, events []OutEvent) []OutEvent {
+	// Lifecycle transitions
+	switch r.Phase {
+	case PhaseWaiting:
+		if r.PlayerCount >= r.ExpectedPlayers || (nowMs-r.PhaseStartMs) >= 90_000 {
+			r.Phase = PhaseCountdown
+			r.PhaseStartMs = nowMs
+		}
+	case PhaseCountdown:
+		if (nowMs - r.PhaseStartMs) >= 10_000 {
+			r.Phase = PhasePlaying
+			r.PlayStartMs = nowMs
+		}
+	case PhasePlaying:
+		if (nowMs - r.PlayStartMs) >= int64(r.Cfg.MatchDurationSec)*1000 {
+			r.finishMatch(nowMs)
+		}
+	case PhaseEnded:
+		if (nowMs - r.PhaseStartMs) >= 15_000 {
+			r.Phase = PhaseClosed
+		}
+	}
+
+	// Per-player regen, reload, respawn, and history snapshot
+	for i := 0; i < r.PlayerCount; i++ {
+		p := &r.Players[i]
+		if p.ReloadingUntilMs > 0 && nowMs >= p.ReloadingUntilMs {
+			if spec, ok := weapons.ByIndex(p.EquippedWeapon); ok {
+				p.Ammo[p.EquippedWeapon] = uint16(spec.MagSize)
+			}
+			p.ReloadingUntilMs = 0
+		}
+		if !p.Alive && p.RespawnAtMs > 0 && nowMs >= p.RespawnAtMs {
+			p.Alive = true
+			p.HP = 100
+			p.Shield = 50
+			p.RespawnAtMs = 0
+			p.ProtectUntilMs = nowMs + int64(r.Cfg.SpawnProtectionMs)
+			events = append(events, OutEvent{Kind: proto.MsgRespawn, Respawn: proto.Respawn{PlayerID: p.Slot, SpawnProtectionMs: uint16(r.Cfg.SpawnProtectionMs)}})
+		}
+		if p.Alive && (nowMs-p.LastDamageMs) >= 4000 && p.Shield < 50 {
+			p.Shield = min(50, p.Shield+int(math.Round(8.0*(float64(dtMs)/1000.0))))
+		}
+		p.Trust.TickCleanPlay(dtMs, r.Cfg.TrustFlagThreshold, r.Cfg.TrustShadowThresh)
+
+		p.Hist[p.HistHead] = PlayerHistSnap{
+			TimeMs:    nowMs,
+			Alive:     p.Alive,
+			Protected: nowMs < p.ProtectUntilMs,
+			PosX:      p.PosX,
+			PosY:      p.PosY,
+			PosZ:      p.PosZ,
+			HasPose:   p.HasPose,
+		}
+		p.HistHead = (p.HistHead + 1) % HistoryRingLen
+		if p.HistCount < HistoryRingLen {
+			p.HistCount++
+		}
+	}
+	return events
+}
+
+func (r *RoomState) HandleShotClaim(shooterSlot uint8, claim proto.ShotClaim, claimServerMs int64, nowMs int64, events []OutEvent) ([]OutEvent, anticheat.ReasonCode) {
+	sh := r.findBySlot(shooterSlot)
+	if sh == nil {
+		return events, anticheat.ReasonTargetNotInMatch
+	}
+
+	// Step 2: Claim time window [-50ms .. maxRewind]
+	ageMs := nowMs - claimServerMs
+	if ageMs < -int64(r.Cfg.FutureClampMs) {
+		sh.Trust.ApplyPenalty(anticheat.ReasonFutureClaim, r.Cfg.TrustFlagThreshold, r.Cfg.TrustShadowThresh, r.Cfg.TrustKickThresh)
+		return append(events, OutEvent{Kind: proto.MsgShotAck, TargetSlot: shooterSlot, ShotAck: proto.ShotAck{ShotSeq: claim.ShotSeq, Result: anticheat.AckRejected}}), anticheat.ReasonFutureClaim
+	}
+	if ageMs < 0 {
+		claimServerMs = nowMs // clamp slight future clock error
+	} else if ageMs > int64(r.Cfg.MaxRewindMs) {
+		return append(events, OutEvent{Kind: proto.MsgShotAck, TargetSlot: shooterSlot, ShotAck: proto.ShotAck{ShotSeq: claim.ShotSeq, Result: anticheat.AckMissed}}), anticheat.ReasonStaleClaim
+	}
+
+	// Step 3: Duplicate shotSeq
+	if sh.HasShot && claim.ShotSeq <= sh.LastShotSeq {
+		sh.Trust.ApplyPenalty(anticheat.ReasonDuplicateShot, r.Cfg.TrustFlagThreshold, r.Cfg.TrustShadowThresh, r.Cfg.TrustKickThresh)
+		return append(events, OutEvent{Kind: proto.MsgShotAck, TargetSlot: shooterSlot, ShotAck: proto.ShotAck{ShotSeq: claim.ShotSeq, Result: anticheat.AckRejected}}), anticheat.ReasonDuplicateShot
+	}
+
+	// Step 4: Shooter state at claim time
+	if r.Phase != PhasePlaying || !sh.Alive || !sh.Connected || nowMs < sh.SwitchUntilMs {
+		return append(events, OutEvent{Kind: proto.MsgShotAck, TargetSlot: shooterSlot, ShotAck: proto.ShotAck{ShotSeq: claim.ShotSeq, Result: anticheat.AckRejected}}), anticheat.ReasonShooterDead
+	}
+	if claim.WeaponIdx != sh.EquippedWeapon {
+		sh.Trust.ApplyPenalty(anticheat.ReasonWeaponNotEquipped, r.Cfg.TrustFlagThreshold, r.Cfg.TrustShadowThresh, r.Cfg.TrustKickThresh)
+		return append(events, OutEvent{Kind: proto.MsgShotAck, TargetSlot: shooterSlot, ShotAck: proto.ShotAck{ShotSeq: claim.ShotSeq, Result: anticheat.AckRejected}}), anticheat.ReasonWeaponNotEquipped
+	}
+	spec, ok := weapons.ByIndex(claim.WeaponIdx)
+	if !ok {
+		return append(events, OutEvent{Kind: proto.MsgShotAck, TargetSlot: shooterSlot, ShotAck: proto.ShotAck{ShotSeq: claim.ShotSeq, Result: anticheat.AckRejected}}), anticheat.ReasonWeaponNotEquipped
+	}
+
+	// Step 5: Fire interval
+	if sh.HasShot && (claimServerMs-sh.LastShotClaimMs) < int64(spec.FireRateMs-2) {
+		sh.Trust.ApplyPenalty(anticheat.ReasonFireRateExceeded, r.Cfg.TrustFlagThreshold, r.Cfg.TrustShadowThresh, r.Cfg.TrustKickThresh)
+		return append(events, OutEvent{Kind: proto.MsgShotAck, TargetSlot: shooterSlot, ShotAck: proto.ShotAck{ShotSeq: claim.ShotSeq, Result: anticheat.AckThrottled}}), anticheat.ReasonFireRateExceeded
+	}
+
+	// Step 6: Ammo & reload
+	if sh.ReloadingUntilMs > 0 && claimServerMs < sh.ReloadingUntilMs-30 {
+		sh.Trust.ApplyPenalty(anticheat.ReasonReloading, r.Cfg.TrustFlagThreshold, r.Cfg.TrustShadowThresh, r.Cfg.TrustKickThresh)
+		return append(events, OutEvent{Kind: proto.MsgShotAck, TargetSlot: shooterSlot, ShotAck: proto.ShotAck{ShotSeq: claim.ShotSeq, Result: anticheat.AckRejected}}), anticheat.ReasonReloading
+	}
+	if sh.Ammo[claim.WeaponIdx] == 0 {
+		sh.Trust.ApplyPenalty(anticheat.ReasonAmmoEmpty, r.Cfg.TrustFlagThreshold, r.Cfg.TrustShadowThresh, r.Cfg.TrustKickThresh)
+		return append(events, OutEvent{Kind: proto.MsgShotAck, TargetSlot: shooterSlot, ShotAck: proto.ShotAck{ShotSeq: claim.ShotSeq, Result: anticheat.AckRejected}}), anticheat.ReasonAmmoEmpty
+	}
+
+	// Consume ammo & record shot-level state
+	sh.HasShot = true
+	sh.LastShotSeq = claim.ShotSeq
+	sh.LastShotClaimMs = claimServerMs
+	sh.Ammo[claim.WeaponIdx]--
+	sh.ShotsFired++
+	if sh.Ammo[claim.WeaponIdx] == 0 {
+		sh.ReloadingUntilMs = nowMs + int64(spec.ReloadMs)
+	}
+
+	if claim.TargetID == 0 || sh.Trust.ShadowMode {
+		return append(events, OutEvent{Kind: proto.MsgShotAck, TargetSlot: shooterSlot, ShotAck: proto.ShotAck{ShotSeq: claim.ShotSeq, Result: anticheat.AckMissed, RemainingAmmo: sh.Ammo[claim.WeaponIdx]}}), anticheat.ReasonNone
+	}
+	if claim.TargetID == shooterSlot {
+		sh.Trust.ApplyPenalty(anticheat.ReasonSelfHit, r.Cfg.TrustFlagThreshold, r.Cfg.TrustShadowThresh, r.Cfg.TrustKickThresh)
+		return append(events, OutEvent{Kind: proto.MsgShotAck, TargetSlot: shooterSlot, ShotAck: proto.ShotAck{ShotSeq: claim.ShotSeq, Result: anticheat.AckRejected}}), anticheat.ReasonSelfHit
+	}
+
+	tg := r.findBySlot(claim.TargetID)
+	if tg == nil {
+		return append(events, OutEvent{Kind: proto.MsgShotAck, TargetSlot: shooterSlot, ShotAck: proto.ShotAck{ShotSeq: claim.ShotSeq, Result: anticheat.AckMissed}}), anticheat.ReasonTargetNotInMatch
+	}
+	if r.Mode == "teams" && sh.Team != "none" && sh.Team == tg.Team {
+		return append(events, OutEvent{Kind: proto.MsgShotAck, TargetSlot: shooterSlot, ShotAck: proto.ShotAck{ShotSeq: claim.ShotSeq, Result: anticheat.AckFriendlyFire}}), anticheat.ReasonFriendlyFire
+	}
+
+	// Step 7: Target state at claim time
+	tgHist := tg.stateAt(claimServerMs)
+	if !tgHist.Alive {
+		return append(events, OutEvent{Kind: proto.MsgShotAck, TargetSlot: shooterSlot, ShotAck: proto.ShotAck{ShotSeq: claim.ShotSeq, Result: anticheat.AckMissed}}), anticheat.ReasonTargetDead
+	}
+	if tgHist.Protected {
+		return append(events, OutEvent{Kind: proto.MsgShotAck, TargetSlot: shooterSlot, ShotAck: proto.ShotAck{ShotSeq: claim.ShotSeq, Result: anticheat.AckMissed}}), anticheat.ReasonTargetProtected
+	}
+
+	// Step 8: Distance bounds
+	distM := float64(claim.DistanceCm) / 100.0
+	if distM < r.Cfg.MinRangeM || distM > r.Cfg.MaxEffectiveRangeM*1.1 {
+		sh.Trust.ApplyPenalty(anticheat.ReasonOutOfRange, r.Cfg.TrustFlagThreshold, r.Cfg.TrustShadowThresh, r.Cfg.TrustKickThresh)
+		return append(events, OutEvent{Kind: proto.MsgShotAck, TargetSlot: shooterSlot, ShotAck: proto.ShotAck{ShotSeq: claim.ShotSeq, Result: anticheat.AckMissed}}), anticheat.ReasonOutOfRange
+	}
+
+	// Step 9: Confidence
+	if claim.ConfidencePct < r.Cfg.MinConfidencePct {
+		sh.Trust.ApplyPenalty(anticheat.ReasonLowConfidence, r.Cfg.TrustFlagThreshold, r.Cfg.TrustShadowThresh, r.Cfg.TrustKickThresh)
+		return append(events, OutEvent{Kind: proto.MsgShotAck, TargetSlot: shooterSlot, ShotAck: proto.ShotAck{ShotSeq: claim.ShotSeq, Result: anticheat.AckMissed}}), anticheat.ReasonLowConfidence
+	}
+
+	// Step 11: Headshot streak downgrade
+	zone := claim.HitZone
+	if zone == 2 {
+		sh.Trust.HeadshotStreak++
+		if sh.Trust.HeadshotStreak > 5 {
+			zone = 1
+			sh.Trust.ApplyPenalty(anticheat.ReasonHeadshotStreak, r.Cfg.TrustFlagThreshold, r.Cfg.TrustShadowThresh, r.Cfg.TrustKickThresh)
+		}
+	} else {
+		sh.Trust.HeadshotStreak = 0
+	}
+
+	// Step 12: Apply damage
+	sh.ShotsHit++
+	dmg := r.Resolver.ResolveDamage(spec.Damage, zone)
+	rem := dmg
+	if tg.Shield > 0 {
+		abs := min(tg.Shield, rem)
+		tg.Shield -= abs
+		rem -= abs
+	}
+	tg.HP = max(0, tg.HP-rem)
+	tg.LastDamageMs = nowMs
+	var killed uint8
+	if tg.HP == 0 && tg.Alive {
+		tg.Alive = false
+		tg.Deaths++
+		tg.RespawnAtMs = nowMs + int64(r.Cfg.RespawnDelayMs)
+		sh.Kills++
+		killed = 1
+		if sh.Kills >= r.Cfg.KillLimit {
+			r.finishMatch(nowMs)
+		}
+	}
+
+	events = append(events, OutEvent{Kind: proto.MsgShotAck, TargetSlot: shooterSlot, ShotAck: proto.ShotAck{ShotSeq: claim.ShotSeq, Result: anticheat.AckAccepted, RemainingAmmo: sh.Ammo[claim.WeaponIdx]}})
+	events = append(events, OutEvent{Kind: proto.MsgDamageEvent, DamageEvent: proto.DamageEvent{
+		ShooterID: shooterSlot, TargetID: tg.Slot, HitZone: zone,
+		Damage: uint16(dmg), RemainingHP: uint16(tg.HP), RemainingShield: uint16(tg.Shield), Killed: killed,
+	}})
+	return events, anticheat.ReasonNone
+}
+
+func (r *RoomState) finishMatch(nowMs int64) {
+	r.Phase = PhaseEnded
+	r.PhaseStartMs = nowMs
+}
+
+func (r *RoomState) findBySlot(slot uint8) *PlayerState {
+	for i := 0; i < r.PlayerCount; i++ {
+		if r.Players[i].Slot == slot {
+			return &r.Players[i]
+		}
+	}
+	return nil
+}
+
+func (p *PlayerState) stateAt(targetMs int64) PlayerHistSnap {
+	if p.HistCount == 0 {
+		return PlayerHistSnap{Alive: p.Alive, Protected: false, PosX: p.PosX, PosY: p.PosY, PosZ: p.PosZ, HasPose: p.HasPose}
+	}
+	best := p.Hist[(p.HistHead-1+HistoryRingLen)%HistoryRingLen]
+	bestDiff := abs64(best.TimeMs - targetMs)
+	for i := 0; i < p.HistCount; i++ {
+		idx := (p.HistHead - 1 - i + HistoryRingLen) % HistoryRingLen
+		s := p.Hist[idx]
+		d := abs64(s.TimeMs - targetMs)
+		if d < bestDiff {
+			bestDiff = d
+			best = s
+		}
+	}
+	return best
+}
+
+func abs64(v int64) int64 {
+	if v < 0 {
+		return -v
+	}
+	return v
+}

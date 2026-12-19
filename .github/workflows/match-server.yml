@@ -4,10 +4,14 @@ on:
   push:
     paths:
       - "match-server/**"
+      - "infra/seed/weapon_catalog.json"
+      - "docs/test-vectors/match_ticket.json"
       - ".github/workflows/match-server.yml"
   pull_request:
     paths:
       - "match-server/**"
+      - "infra/seed/weapon_catalog.json"
+      - "docs/test-vectors/match_ticket.json"
       - ".github/workflows/match-server.yml"
 
 jobs:
@@ -21,7 +25,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: "1.22"
-          cache-dependency-path: "match-server/go.mod"
+          cache-dependency-path: "match-server/go.sum"
       - name: Check gofmt
         run: |
           UNFORMATTED=$(gofmt -l .)
@@ -31,5 +35,14 @@ jobs:
           fi
       - name: Run go vet
         run: go vet ./...
-      - name: Run go test with race detector
-        run: go test -race -v ./...
+      - name: Run go test with race detector and coverage
+        run: go test -race -coverprofile=coverage.out -v ./...
+      - name: Fuzz smoke (20s per target)
+        run: |
+          go test -fuzz=FuzzDecodePacket -fuzztime=20s ./internal/proto
+          go test -fuzz=FuzzDecodeShotClaim -fuzztime=20s ./internal/proto
+          go test -fuzz=FuzzDecodePlayerState -fuzztime=20s ./internal/proto
+      - name: Zero-alloc benchmark check
+        run: go test -bench=. -benchmem ./internal/proto ./internal/sim
+      - name: Loadtest lite (20 rooms x 4 bots x 10s)
+        run: go run ./cmd/loadtest -rooms=20 -bots=4 -duration=10s

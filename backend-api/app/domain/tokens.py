@@ -105,6 +105,10 @@ class MatchTicketService:
         team: str,
         display_name: str,
         now: datetime,
+        mode: str = "ffa",
+        cap: int = 4,
+        players: int = 2,
+        lo: List[str] | None = None,
     ) -> str:
         exp = now + timedelta(seconds=self._ttl_seconds)
         payload = {
@@ -115,6 +119,10 @@ class MatchTicketService:
             "room": room_code,
             "team": team,
             "name": display_name,
+            "mode": mode,
+            "cap": cap,
+            "players": players,
+            "lo": (lo or ["pistol"])[:3],
             "jti": str(uuid.uuid4()),
             "iat": int(now.timestamp()),
             "exp": int(exp.timestamp()),

@@ -151,8 +151,12 @@ class RoomService:
         roster = [(uuid.UUID(uid), p["team"]) for uid, p in room["players"].items()]
         await self._match_repo.create_match_with_roster(uuid.UUID(match_id), room["mode"], code, now, roster)
 
+        player_count = len(room["players"])
         tickets = {
-            uid: self._tickets.issue(uid, match_id, code, p["team"], p["display_name"], now)
+            uid: self._tickets.issue(
+                uid, match_id, code, p["team"], p["display_name"], now,
+                mode=room["mode"], cap=room["capacity"], players=player_count, lo=["pistol"],
+            )
             for uid, p in room["players"].items()
         }
         return {"match_id": match_id, "match_server": room["match_server"], "tickets": tickets}
@@ -167,7 +171,10 @@ class RoomService:
         if room["state"] not in ("starting", "in_match") or not room["match_id"]:
             raise ApiError(409, ErrorCode.ROOM_NOT_JOINABLE, "Match Not Started", "Match has not started.")
         p = room["players"][user_id]
-        token = self._tickets.issue(user_id, room["match_id"], code, p["team"], p["display_name"], now)
+        token = self._tickets.issue(
+            user_id, room["match_id"], code, p["team"], p["display_name"], now,
+            mode=room["mode"], cap=room["capacity"], players=len(room["players"]), lo=["pistol"],
+        )
         return {"ticket": token, "match_id": room["match_id"], "match_server": room["match_server"]}
 
     async def get_qr(self, raw_code: str, fmt: str) -> tuple[str, str]:

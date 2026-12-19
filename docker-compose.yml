@@ -77,12 +77,21 @@ services:
       - .env
     environment:
       UDP_ADDR: ${UDP_ADDR:-:7777}
+      ADMIN_ADDR: ${ADMIN_ADDR:-:8082}
+      TICK_HZ: ${TICK_HZ:-20}
+      BACKEND_URL: http://backend-api:8000
+      SERVICE_ID: ${SERVICE_ID:-match-server}
+      SERVICE_KEY: ${SERVICE_KEY:-dev-hmac-secret-change-in-prod}
+      TICKET_JWKS_URL: http://backend-api:8000/.well-known/jwks.json
     ports:
       - "7777:7777/udp"
+      - "8082:8082"
     depends_on:
       postgres:
         condition: service_healthy
       redis:
+        condition: service_healthy
+      backend-api:
         condition: service_healthy
 
 volumes:

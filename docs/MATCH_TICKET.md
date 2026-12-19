@@ -13,6 +13,10 @@ Match servers verify players **statelessly** using an Ed25519 public key fetched
   - `room`: 6-char normalized room code
   - `team`: `"none" | "blue" | "red"`
   - `name`: sanitized `display_name`
+  - `mode`: `"ffa" | "teams"` (Phase 8 additive)
+  - `cap`: room capacity `2..6` (Phase 8 additive)
+  - `players`: player count at match start (Phase 8 additive)
+  - `lo`: array of up to 3 weapon IDs in player's loadout (Phase 8 additive)
   - `jti`, `iat`, `exp` (`<= 300 s` TTL)
 
 ## 3. Phase 8 (Go) Test Vector

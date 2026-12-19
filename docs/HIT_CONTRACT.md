@@ -27,8 +27,10 @@ Camera Sensor (W_src x H_src)        Center-Crop Square (S x S)        Unity Vie
 | :--- | :--- | :--- | :--- |
 | `Hit` | `bool` | — | Gates whether hit claim is attached |
 | `Zone` | `HitZone` (`Body`, `HeadCore`, `WeakPoint`) | `hitZone` | Server applies authoritative weapon damage × zone multiplier |
-| `Confidence` | `float` `[0..1]` | `confidence` | Product of detector score, keypoint, depth, size, and staleness factors |
-| `TimestampNs` | `long` | `clientTimestamp` | Monotonic client clock in nanoseconds |
+| `Confidence` | `float` `[0..1]` | `confidencePct` (`u8`, `0..100`) | Product of detector score, keypoint, depth, size, and staleness factors |
+| `Distance` | `float` (meters) | `distanceCm` (`u16`, `cm`) | Phase 8 additive field (derived from depth/range estimator) |
+| — | `uint32` | `shotSeq` (`u32`) | Phase 8 additive field (monotonic per-player shot counter; every trigger pull including misses sends a `ShotClaim` with `targetId = 0`) |
+| `TimestampNs` | `long` | `clientTimestamp` (`u64` ns) | Monotonic client clock in nanoseconds |
 | `LocalTrackId` | `int` | — | Used locally + by Phase 9 `ITargetAttributor` |
 | `FrameIndex` | `long` | — | Links to Phase 2 `FrameRingBuffer` for Phase 9 torso color sampling |
 
