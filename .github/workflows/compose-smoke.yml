@@ -1,6 +1,7 @@
 name: Compose Smoke Test
 
 on:
+  workflow_dispatch:
   push:
     paths:
       - "backend-api/**"

@@ -1,6 +1,7 @@
 name: Backend API CI
 
 on:
+  workflow_dispatch:
   push:
     paths:
       - "backend-api/**"
