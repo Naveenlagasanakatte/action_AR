@@ -2,7 +2,10 @@
   "name": "LightWars.Vision",
   "rootNamespace": "LightWars.Vision",
   "references": [
-    "LightWars.Core"
+    "LightWars.Core",
+    "LightWars.AR",
+    "Unity.Sentis",
+    "Unity.XR.ARSubsystems"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],

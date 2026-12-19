@@ -13,6 +13,10 @@ namespace LightWars.AR.Camera
         public readonly int SlotIndex;
         public readonly int Width;
         public readonly int Height;
+        public readonly int SourceWidth;
+        public readonly int SourceHeight;
+        public readonly RectInt CropRect;
+        public readonly bool IsMirrored;
         public readonly Pose CameraPose;
         public readonly XRCameraIntrinsics Intrinsics;
         public readonly long TimestampNs;
@@ -27,11 +31,19 @@ namespace LightWars.AR.Camera
             XRCameraIntrinsics intrinsics,
             long timestampNs,
             long frameIndex,
-            ScreenOrientation orientation)
+            ScreenOrientation orientation,
+            int sourceWidth = 0,
+            int sourceHeight = 0,
+            RectInt cropRect = default,
+            bool isMirrored = false)
         {
             SlotIndex = slotIndex;
             Width = width;
             Height = height;
+            SourceWidth = sourceWidth > 0 ? sourceWidth : width;
+            SourceHeight = sourceHeight > 0 ? sourceHeight : height;
+            CropRect = cropRect.width > 0 ? cropRect : new RectInt(0, 0, SourceWidth, SourceHeight);
+            IsMirrored = isMirrored;
             CameraPose = cameraPose;
             Intrinsics = intrinsics;
             TimestampNs = timestampNs;

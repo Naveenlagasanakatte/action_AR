@@ -15,3 +15,5 @@ All assets must be original, CC0, or explicitly licensed for commercial mobile d
 | `ImpactDecal.shader` | Original HLSL shader | Project License (Original) | `ImpactDecalAndExplosionPool` |
 | `ExplosionLayer.shader` | Original HLSL shader | Project License (Original) | `ImpactDecalAndExplosionPool` |
 | `sfx_shot_*.wav`, `sfx_dry_fire.wav`, `sfx_reload_*.wav` | `ProceduralAudioGenerator.cs` (synthesized) | CC0 / Original | `WeaponAudioPlayer` / `DroneAudioPool` |
+| *ML Model Slot (Drop-In)* | See `/docs/MODEL_SELECTION.md` (`YOLOX-Nano` / `NanoDet-Plus-m` / `BlazePose`) | `Apache-2.0` (must pass `ModelLicenseGate`) | `SentisPersonDetector` (no weights committed in Phase 5) |
+| *Test Sample Images* | Local consenting-adult or CC0/synthetic only (never committed without license) | CC0 / Consenting | `DetectorTestHarnessWindow` |

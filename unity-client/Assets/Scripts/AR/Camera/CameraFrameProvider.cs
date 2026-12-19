@@ -111,6 +111,7 @@ namespace LightWars.AR.Camera
                 cameraManager.TryGetIntrinsics(out XRCameraIntrinsics intrinsics);
                 long timestampNs = args.timestampNs ?? (long)(now * 1_000_000_000.0);
 
+                RectInt cropRect = ComputeSquareCenterCrop(cpuImage.width, cpuImage.height);
                 _pendingMeta = new CapturedFrame(
                     -1,
                     targetSize,
@@ -119,11 +120,15 @@ namespace LightWars.AR.Camera
                     intrinsics,
                     timestampNs,
                     ++_frameCounter,
-                    Screen.orientation);
+                    Screen.orientation,
+                    cpuImage.width,
+                    cpuImage.height,
+                    cropRect,
+                    isMirrored: true);
 
                 var convParams = new XRCpuImage.ConversionParams
                 {
-                    inputRect = ComputeSquareCenterCrop(cpuImage.width, cpuImage.height),
+                    inputRect = cropRect,
                     outputDimensions = new Vector2Int(targetSize, targetSize),
                     outputFormat = format,
                     transformation = XRCpuImage.Transformation.MirrorY

@@ -50,6 +50,8 @@ namespace LightWars.Core
         bool IsAvailable { get; }
         /// <summary>Returns sampled real-world depth in meters at normalized viewport [0..1]x[0..1], or null if unavailable.</summary>
         float? SampleDepthMeters(Vector2 viewportPoint);
+        /// <summary>Returns median valid depth in meters over a normalized viewport rectangle, or null if unavailable.</summary>
+        float? SampleRegionMedian(Rect viewportRect);
     }
 
     public interface IAnchorProvider

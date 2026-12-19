@@ -1,0 +1,23 @@
+{
+  "name": "LightWars.Vision.Editor",
+  "rootNamespace": "LightWars.Vision.Editor",
+  "references": [
+    "LightWars.Core",
+    "LightWars.AR",
+    "LightWars.Vision",
+    "Unity.Sentis",
+    "Unity.XR.ARFoundation",
+    "Unity.XR.CoreUtils"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

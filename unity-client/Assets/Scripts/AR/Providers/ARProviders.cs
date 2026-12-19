@@ -133,14 +133,43 @@ namespace LightWars.AR.Providers
                 return d > 0.01f ? d : (float?)null;
             }
         }
+
+        private readonly float[] _regionScratch = new float[25];
+
+        public float? SampleRegionMedian(Rect viewportRect)
+        {
+            using (DepthSampleMarker.Auto())
+            {
+                if (_cachedMeters == null || _width <= 0 || _height <= 0) return null;
+                int validCount = 0;
+                for (int gy = 0; gy < 5; gy++)
+                {
+                    float vy = Mathf.Lerp(viewportRect.yMin, viewportRect.yMax, gy / 4f);
+                    int y = Mathf.Clamp(Mathf.RoundToInt(vy * (_height - 1)), 0, _height - 1);
+                    for (int gx = 0; gx < 5; gx++)
+                    {
+                        float vx = Mathf.Lerp(viewportRect.xMin, viewportRect.xMax, gx / 4f);
+                        int x = Mathf.Clamp(Mathf.RoundToInt(vx * (_width - 1)), 0, _width - 1);
+                        float d = _cachedMeters[y * _width + x];
+                        if (d > 0.01f) _regionScratch[validCount++] = d;
+                    }
+                }
+                if (validCount == 0) return null;
+                System.Array.Sort(_regionScratch, 0, validCount);
+                return _regionScratch[validCount / 2];
+            }
+        }
     }
 
     public sealed class FakeDepthProvider : IDepthProvider
     {
         public bool IsAvailable { get; set; }
         public float? ConstantDepthMeters { get; set; }
+        public float? RegionDepthOverrideMeters { get; set; }
 
         public float? SampleDepthMeters(Vector2 viewportPoint) => IsAvailable ? ConstantDepthMeters : null;
+        public float? SampleRegionMedian(Rect viewportRect) =>
+            IsAvailable ? (RegionDepthOverrideMeters ?? ConstantDepthMeters) : null;
     }
 
     public sealed class ARAnchorProvider : IAnchorProvider
