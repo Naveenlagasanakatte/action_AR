@@ -1,15 +1,14 @@
 import threading
 from collections import defaultdict
-from typing import Dict, Tuple
 
 from fastapi import APIRouter, Response
 
 router = APIRouter(tags=["Observability"])
 
 _lock = threading.Lock()
-_http_requests_total: Dict[Tuple[str, str, int], int] = defaultdict(int)
-_http_duration_sum_ms: Dict[Tuple[str, str], float] = defaultdict(float)
-_http_duration_count: Dict[Tuple[str, str], int] = defaultdict(int)
+_http_requests_total: dict[tuple[str, str, int], int] = defaultdict(int)
+_http_duration_sum_ms: dict[tuple[str, str], float] = defaultdict(float)
+_http_duration_count: dict[tuple[str, str], int] = defaultdict(int)
 
 
 def record_http_request(method: str, route_tpl: str, status_code: int, duration_ms: float) -> None:
@@ -28,19 +27,25 @@ async def prometheus_metrics() -> Response:
     with _lock:
         for (method, route_tpl, status), count in sorted(_http_requests_total.items()):
             lines.append(
-                f'lightwars_http_requests_total{{method="{method}",route="{route_tpl}",status="{status}"}} {count}'
+                f'lightwars_http_requests_total{{method="{method}",'
+                f'route="{route_tpl}",status="{status}"}} {count}'
             )
-        lines.append("# HELP lightwars_http_request_duration_ms_sum Sum of HTTP request durations in ms.")
+        lines.append(
+            "# HELP lightwars_http_request_duration_ms_sum "
+            "Sum of HTTP request durations in ms."
+        )
         lines.append("# TYPE lightwars_http_request_duration_ms_sum counter")
         for (method, route_tpl), total_ms in sorted(_http_duration_sum_ms.items()):
             lines.append(
-                f'lightwars_http_request_duration_ms_sum{{method="{method}",route="{route_tpl}"}} {total_ms:.2f}'
+                f'lightwars_http_request_duration_ms_sum{{method="{method}",'
+                f'route="{route_tpl}"}} {total_ms:.2f}'
             )
         lines.append("# HELP lightwars_http_request_duration_ms_count Count of HTTP requests.")
         lines.append("# TYPE lightwars_http_request_duration_ms_count counter")
         for (method, route_tpl), cnt in sorted(_http_duration_count.items()):
             lines.append(
-                f'lightwars_http_request_duration_ms_count{{method="{method}",route="{route_tpl}"}} {cnt}'
+                f'lightwars_http_request_duration_ms_count{{method="{method}",'
+                f'route="{route_tpl}"}} {cnt}'
             )
 
     return Response(content="\n".join(lines) + "\n", media_type="text/plain; version=0.0.4")

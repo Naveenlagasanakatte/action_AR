@@ -2,8 +2,8 @@
 import json
 import pathlib
 
-from alembic import op
 import sqlalchemy as sa
+from alembic import op
 
 revision = "0002_seed_weapons"
 down_revision = "0001_initial_schema"
@@ -26,7 +26,15 @@ def upgrade() -> None:
     conn = op.get_bind()
     stmt = sa.text(
         """
-        INSERT INTO weapon_catalog (weapon_id, display_name, damage, fire_rate_ms, mag_size, reload_ms, unlock_level)
+        INSERT INTO weapon_catalog (
+            weapon_id,
+            display_name,
+            damage,
+            fire_rate_ms,
+            mag_size,
+            reload_ms,
+            unlock_level,
+        )
         VALUES (:weaponId, :displayName, :damage, :fireRateMs, :magSize, :reloadMs, :unlockLevel)
         ON CONFLICT (weapon_id) DO UPDATE SET
             display_name = EXCLUDED.display_name,

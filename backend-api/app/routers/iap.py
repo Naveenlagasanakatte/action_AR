@@ -1,4 +1,4 @@
-from typing import List, Literal
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, ConfigDict, Field
@@ -36,7 +36,7 @@ class RestorePurchaseItem(BaseModel):
 class RestorePurchasesRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     platform: Literal["apple", "google", "sandbox"]
-    receipts: List[RestorePurchaseItem] = Field(min_length=1, max_length=32)
+    receipts: list[RestorePurchaseItem] = Field(min_length=1, max_length=32)
 
 
 def _resolve_verifier(request: Request, platform: str, is_production: bool) -> IReceiptVerifier:
@@ -45,7 +45,12 @@ def _resolve_verifier(request: Request, platform: str, is_production: bool) -> I
         return override
     if platform == "sandbox":
         if is_production:
-            raise ApiError(403, ErrorCode.FORBIDDEN, "Sandbox Disabled", "Sandbox IAP is disabled in production.")
+            raise ApiError(
+                403,
+                ErrorCode.FORBIDDEN,
+                "Sandbox Disabled",
+                "Sandbox IAP is disabled in production.",
+            )
         return SandboxReceiptVerifier()
     if platform == "apple":
         return AppleStoreVerifier(configured=False)
@@ -73,10 +78,10 @@ async def list_products() -> dict:
 async def verify_purchase(
     body: VerifyPurchaseRequest,
     request: Request,
-    user=Depends(get_current_user),
-    db: AsyncSession = Depends(get_db_session),
-    clock: Clock = Depends(get_clock),
-    settings=Depends(get_settings_dep),
+    user: Annotated[Any, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db_session)],
+    clock: Annotated[Clock, Depends(get_clock)],
+    settings: Annotated[Any, Depends(get_settings_dep)],
 ) -> dict:
     verifier = _resolve_verifier(request, body.platform, settings.is_production)
     svc = IapService(db, verifier)
@@ -94,10 +99,10 @@ async def verify_purchase(
 async def restore_purchases(
     body: RestorePurchasesRequest,
     request: Request,
-    user=Depends(get_current_user),
-    db: AsyncSession = Depends(get_db_session),
-    clock: Clock = Depends(get_clock),
-    settings=Depends(get_settings_dep),
+    user: Annotated[Any, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db_session)],
+    clock: Annotated[Clock, Depends(get_clock)],
+    settings: Annotated[Any, Depends(get_settings_dep)],
 ) -> dict:
     verifier = _resolve_verifier(request, body.platform, settings.is_production)
     svc = IapService(db, verifier)

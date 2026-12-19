@@ -12,13 +12,33 @@ from app.config import Settings, get_settings
 from app.db.session import create_engine_and_sessionmaker
 from app.deps import Clock
 from app.domain.tokens import AccessTokenService, MatchTicketService
-from app.errors import ApiError, ErrorCode, api_error_handler, problem_response, validation_error_handler
+from app.errors import (
+    ApiError,
+    ErrorCode,
+    api_error_handler,
+    problem_response,
+    validation_error_handler,
+)
 from app.logging_config import configure_logging, request_id_ctx, user_id_ctx
-from app.routers import auth, config_routes, health, iap, leaderboards, matches, me, metrics, rooms, weapons
-from app.services.auth_service import AppleIdentityVerifier, FakeIdentityVerifier, GooglePlayGamesIdentityVerifier
+from app.routers import (
+    auth,
+    config_routes,
+    health,
+    iap,
+    leaderboards,
+    matches,
+    me,
+    metrics,
+    rooms,
+    weapons,
+)
+from app.services.auth_service import (
+    AppleIdentityVerifier,
+    FakeIdentityVerifier,
+    GooglePlayGamesIdentityVerifier,
+)
 from app.services.rate_limiter import RateLimiter
 from app.services.room_service import StaticDirectory
-
 
 def _load_ticket_service(cfg: Settings) -> MatchTicketService:
     priv = None
@@ -27,7 +47,9 @@ def _load_ticket_service(cfg: Settings) -> MatchTicketService:
         priv = serialization.load_pem_private_key(raw, password=None)  # type: ignore[assignment]
     elif cfg.is_production:
         raise RuntimeError("TICKET_PRIVATE_KEY_PATH is required in production.")
-    return MatchTicketService(private_key=priv, ttl_seconds=cfg.ticket_ttl_seconds)  # type: ignore[arg-type]
+    return MatchTicketService(
+        private_key=priv, ttl_seconds=cfg.ticket_ttl_seconds
+    )  # type: ignore[arg-type]
 
 
 def create_app(settings: Settings | None = None, init_infra: bool = True) -> FastAPI:
@@ -70,7 +92,11 @@ def create_app(settings: Settings | None = None, init_infra: bool = True) -> Fas
     app.state.check_postgres = health.check_postgres
     app.state.check_redis = health.check_redis
     app.state.access_tokens = AccessTokenService(
-        cfg.parsed_jwt_keys(), cfg.jwt_active_kid, cfg.jwt_issuer, cfg.jwt_audience, cfg.access_ttl_seconds
+        cfg.parsed_jwt_keys(),
+        cfg.jwt_active_kid,
+        cfg.jwt_issuer,
+        cfg.jwt_audience,
+        cfg.access_ttl_seconds,
     )
     app.state.ticket_service = _load_ticket_service(cfg)
     app.state.match_directory = StaticDirectory(cfg.match_server_public_addrs)
@@ -101,7 +127,11 @@ def create_app(settings: Settings | None = None, init_infra: bool = True) -> Fas
             cl = request.headers.get("Content-Length")
             if cl and int(cl) > cfg.max_body_bytes:
                 return problem_response(
-                    request, 413, ErrorCode.PAYLOAD_TOO_LARGE, "Payload Too Large", "Request body exceeds 16 KB."
+                    request,
+                    413,
+                    ErrorCode.PAYLOAD_TOO_LARGE,
+                    "Payload Too Large",
+                    "Request body exceeds 16 KB.",
                 )
 
             response = await call_next(request)
@@ -112,7 +142,12 @@ def create_app(settings: Settings | None = None, init_infra: bool = True) -> Fas
             metrics.record_http_request(request.method, route_tpl, response.status_code, latency_ms)
             logger.info(
                 f"{request.method} {route_tpl} -> {response.status_code}",
-                extra={"request_id": req_id, "route_template": route_tpl, "status": response.status_code, "latency_ms": latency_ms},
+                extra={
+                    "request_id": req_id,
+                    "route_template": route_tpl,
+                    "status": response.status_code,
+                    "latency_ms": latency_ms,
+                },
             )
             return response
         finally:

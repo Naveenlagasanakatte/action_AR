@@ -1,6 +1,6 @@
 import re
 import uuid
-from typing import Literal
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, ConfigDict, Field
@@ -36,7 +36,7 @@ class PutLoadoutRequest(BaseModel):
 
 
 @router.get("", summary="Get current player profile")
-async def get_me(user=Depends(get_current_user)) -> dict:
+async def get_me(user: Annotated[Any, Depends(get_current_user)]) -> dict:
     return {
         "id": str(user.id),
         "display_name": user.display_name,
@@ -49,8 +49,8 @@ async def get_me(user=Depends(get_current_user)) -> dict:
 @router.patch("", summary="Update display name")
 async def patch_me(
     body: UpdateProfileRequest,
-    user=Depends(get_current_user),
-    clock: Clock = Depends(get_clock),
+    user: Annotated[Any, Depends(get_current_user)],
+    clock: Annotated[Clock, Depends(get_clock)],
 ) -> dict:
     try:
         user.display_name = validate_display_name(body.display_name)
@@ -62,9 +62,9 @@ async def patch_me(
 
 @router.delete("", summary="Delete and anonymize current account (App Store / Play requirement)")
 async def delete_me(
-    user=Depends(get_current_user),
-    svc: AuthService = Depends(get_auth_service),
-    clock: Clock = Depends(get_clock),
+    user: Annotated[Any, Depends(get_current_user)],
+    svc: Annotated[AuthService, Depends(get_auth_service)],
+    clock: Annotated[Clock, Depends(get_clock)],
 ) -> dict:
     await svc.delete_me(user.id, clock.now())
     return {"deleted": True}
@@ -72,8 +72,8 @@ async def delete_me(
 
 @router.get("/progression", summary="Get XP, level, and derived unlocked weapons")
 async def get_progression(
-    user=Depends(get_current_user),
-    db: AsyncSession = Depends(get_db_session),
+    user: Annotated[Any, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db_session)],
 ) -> dict:
     prog = compute_progression(user.xp)
     catalog = await MatchRepository(db).get_weapon_catalog()
@@ -89,17 +89,17 @@ async def get_progression(
 
 @router.get("/stats", summary="Get aggregated match statistics")
 async def get_stats(
-    user=Depends(get_current_user),
-    db: AsyncSession = Depends(get_db_session),
+    user: Annotated[Any, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db_session)],
 ) -> dict:
     return await MatchRepository(db).get_user_stats_aggregate(user.id)
 
 
 @router.get("/profile", summary="Get full player profile, progression, inventory, and stats")
 async def get_profile(
-    user=Depends(get_current_user),
-    db: AsyncSession = Depends(get_db_session),
-    clock: Clock = Depends(get_clock),
+    user: Annotated[Any, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db_session)],
+    clock: Annotated[Clock, Depends(get_clock)],
 ) -> dict:
     prog = compute_progression(user.xp)
     eco = EconomyService(db)
@@ -127,17 +127,17 @@ async def get_profile(
 
 @router.get("/inventory", summary="Get player's owned weapons, tacticals, and skins")
 async def get_inventory(
-    user=Depends(get_current_user),
-    db: AsyncSession = Depends(get_db_session),
-    clock: Clock = Depends(get_clock),
+    user: Annotated[Any, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db_session)],
+    clock: Annotated[Clock, Depends(get_clock)],
 ) -> dict:
     return await EconomyService(db).get_inventory(user, clock.now())
 
 
 @router.get("/rewards", summary="List player progression and match rewards")
 async def list_rewards(
-    user=Depends(get_current_user),
-    db: AsyncSession = Depends(get_db_session),
+    user: Annotated[Any, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db_session)],
 ) -> dict:
     return {"rewards": await EconomyService(db).list_rewards(user.id)}
 
@@ -145,47 +145,67 @@ async def list_rewards(
 @router.post("/rewards/claim", summary="Claim a pending reward idempotently")
 async def claim_reward(
     body: ClaimRewardRequest,
-    user=Depends(get_current_user),
-    db: AsyncSession = Depends(get_db_session),
-    clock: Clock = Depends(get_clock),
+    user: Annotated[Any, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db_session)],
+    clock: Annotated[Clock, Depends(get_clock)],
 ) -> dict:
     return await EconomyService(db).claim_reward(user, body.reward_id, clock.now())
 
 
 @router.get("/loadouts", summary="Get all 3 player loadout slots")
 async def list_loadouts(
-    user=Depends(get_current_user),
-    db: AsyncSession = Depends(get_db_session),
+    user: Annotated[Any, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db_session)],
 ) -> dict:
     repo = MatchRepository(db)
     slots = []
     for slot in (1, 2, 3):
         row = await repo.get_loadout(user.id, slot)
         if row is None:
-            slots.append({"slot_index": slot, "weapon_id": "pistol", "tactical_item": "emp_grenade", "skin_id": "default"})
+            slots.append({
+                "slot_index": slot,
+                "weapon_id": "pistol",
+                "tactical_item": "emp_grenade",
+                "skin_id": "default",
+            })
         else:
-            slots.append({"slot_index": row.slot_index, "weapon_id": row.weapon_id, "tactical_item": row.tactical_item, "skin_id": row.skin_id})
+            slots.append({
+                "slot_index": row.slot_index,
+                "weapon_id": row.weapon_id,
+                "tactical_item": row.tactical_item,
+                "skin_id": row.skin_id,
+            })
     return {"active_slot": getattr(user, "active_loadout_slot", 1), "loadouts": slots}
 
 
 @router.get("/loadouts/current", summary="Get active loadout")
 async def get_current_loadout(
-    user=Depends(get_current_user),
-    db: AsyncSession = Depends(get_db_session),
+    user: Annotated[Any, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db_session)],
 ) -> dict:
     slot = getattr(user, "active_loadout_slot", 1)
     row = await MatchRepository(db).get_loadout(user.id, slot)
     if row is None:
-        return {"slot_index": slot, "weapon_id": "pistol", "tactical_item": "emp_grenade", "skin_id": "default"}
-    return {"slot_index": row.slot_index, "weapon_id": row.weapon_id, "tactical_item": row.tactical_item, "skin_id": row.skin_id}
+        return {
+            "slot_index": slot,
+            "weapon_id": "pistol",
+            "tactical_item": "emp_grenade",
+            "skin_id": "default",
+        }
+    return {
+        "slot_index": row.slot_index,
+        "weapon_id": row.weapon_id,
+        "tactical_item": row.tactical_item,
+        "skin_id": row.skin_id,
+    }
 
 
 @router.put("/loadouts/current", summary="Update active loadout with ownership validation")
 async def put_current_loadout(
     body: PutLoadoutRequest,
-    user=Depends(get_current_user),
-    db: AsyncSession = Depends(get_db_session),
-    clock: Clock = Depends(get_clock),
+    user: Annotated[Any, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db_session)],
+    clock: Annotated[Clock, Depends(get_clock)],
 ) -> dict:
     slot = getattr(user, "active_loadout_slot", 1)
     return await EconomyService(db).validate_and_save_loadout(
@@ -196,28 +216,48 @@ async def put_current_loadout(
 @router.get("/loadouts/{slot}", summary="Get loadout slot (1-3)")
 async def get_loadout(
     slot: int,
-    user=Depends(get_current_user),
-    db: AsyncSession = Depends(get_db_session),
+    user: Annotated[Any, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db_session)],
 ) -> dict:
     if not (1 <= slot <= 3):
         raise ApiError(422, ErrorCode.VALIDATION_ERROR, "Invalid Slot", "Slot must be 1..3.")
     row = await MatchRepository(db).get_loadout(user.id, slot)
     if row is None:
-        return {"slot_index": slot, "weapon_id": "pistol", "tactical_item": "emp_grenade", "skin_id": "default"}
-    return {"slot_index": row.slot_index, "weapon_id": row.weapon_id, "tactical_item": row.tactical_item, "skin_id": row.skin_id}
+        return {
+            "slot_index": slot,
+            "weapon_id": "pistol",
+            "tactical_item": "emp_grenade",
+            "skin_id": "default",
+        }
+    return {
+        "slot_index": row.slot_index,
+        "weapon_id": row.weapon_id,
+        "tactical_item": row.tactical_item,
+        "skin_id": row.skin_id,
+    }
 
 
 @router.put("/loadouts/{slot}", summary="Update loadout slot (1-3)")
 async def put_loadout(
     slot: int,
     body: PutLoadoutRequest,
-    user=Depends(get_current_user),
-    db: AsyncSession = Depends(get_db_session),
-    clock: Clock = Depends(get_clock),
+    user: Annotated[Any, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db_session)],
+    clock: Annotated[Clock, Depends(get_clock)],
 ) -> dict:
     if not _SKIN_RE.match(body.skin_id):
-        raise ApiError(422, ErrorCode.VALIDATION_ERROR, "Invalid Skin ID", "Invalid skin_id format.")
+        raise ApiError(
+            422,
+            ErrorCode.VALIDATION_ERROR,
+            "Invalid Skin ID",
+            "Invalid skin_id format.",
+        )
     saved = await EconomyService(db).validate_and_save_loadout(
         user, slot, body.weapon_id, body.tactical_item, body.skin_id, clock.now()
     )
-    return {"slot_index": saved["slot"], "weapon_id": saved["weapon_id"], "tactical_item": saved["tactical_item"], "skin_id": saved["skin_id"]}
+    return {
+        "slot_index": saved["slot"],
+        "weapon_id": saved["weapon_id"],
+        "tactical_item": saved["tactical_item"],
+        "skin_id": saved["skin_id"],
+    }

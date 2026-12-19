@@ -22,10 +22,10 @@ const (
 var ErrReliableOverflow = errors.New("reliable queue overflow")
 
 type ReliableEntry struct {
-	Seq       uint16
-	Packet    []byte
-	SentAt    time.Time
-	Retries   int
+	Seq     uint16
+	Packet  []byte
+	SentAt  time.Time
+	Retries int
 }
 
 // ReliableQueue manages Gaffer-style per-session reliable delivery (cap 64, max 8 retries).

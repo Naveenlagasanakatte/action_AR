@@ -1,6 +1,7 @@
 import re
+from typing import Protocol
+
 import unicodedata
-from typing import Protocol, Set
 
 _ALLOWED_RE = re.compile(r"^[A-Za-z0-9 _-]+$")
 _FORBIDDEN_CHARS = re.compile(r"[\u200B-\u200D\uFEFF\u202A-\u202E\u2066-\u2069]")
@@ -13,7 +14,7 @@ class IContentFilter(Protocol):
 class DenylistContentFilter:
     """Small baseline denylist filter (not exhaustive; expandable via config/moderator)."""
 
-    def __init__(self, blocked: Set[str] | None = None) -> None:
+    def __init__(self, blocked: set[str] | None = None) -> None:
         self._blocked = {w.lower() for w in (blocked or {"admin", "moderator", "system"})}
 
     def is_allowed(self, text: str) -> bool:

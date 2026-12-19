@@ -10,10 +10,10 @@ import (
 
 // Runner executes a single room's isolated 20-30 Hz monotonic-deadline tick loop.
 type Runner struct {
-	State       *sim.RoomState
-	Inbox       chan func(*sim.RoomState, int64)
+	State        *sim.RoomState
+	Inbox        chan func(*sim.RoomState, int64)
 	SkippedTicks int64
-	MaxTickDur  time.Duration
+	MaxTickDur   time.Duration
 }
 
 func NewRunner(state *sim.RoomState) *Runner {

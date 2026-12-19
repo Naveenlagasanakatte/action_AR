@@ -12,10 +12,10 @@ import (
 )
 
 const (
-	IdleTimeoutSec       = 5
-	MaxNatMigrationsMin  = 3
-	DefaultSessionPPS    = 60.0
-	DefaultSessionBurst  = 30.0
+	IdleTimeoutSec      = 5
+	MaxNatMigrationsMin = 3
+	DefaultSessionPPS   = 60.0
+	DefaultSessionBurst = 30.0
 )
 
 type Session struct {

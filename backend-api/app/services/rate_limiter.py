@@ -41,12 +41,27 @@ class RateLimitResult:
 class RateLimiter:
     def __init__(self, redis_client: Any) -> None:
         self._r = redis_client
-        self._script = redis_client.register_script(LUA_SLIDING_WINDOW) if redis_client is not None else None
+        self._script = (
+            redis_client.register_script(LUA_SLIDING_WINDOW)
+            if redis_client is not None
+            else None
+        )
 
-    async def check(self, key: str, limit: int, window_seconds: int, fail_closed: bool = False) -> RateLimitResult:
+    async def check(
+        self,
+        key: str,
+        limit: int,
+        window_seconds: int,
+        fail_closed: bool = False,
+    ) -> RateLimitResult:
         if self._r is None or self._script is None:
             if fail_closed:
-                raise ApiError(503, ErrorCode.RATE_LIMITED, "Service Unavailable", "Rate limiter unavailable.")
+                raise ApiError(
+                    503,
+                    ErrorCode.RATE_LIMITED,
+                    "Service Unavailable",
+                    "Rate limiter unavailable.",
+                )
             return RateLimitResult(True, 0, limit, limit)
 
         now_ms = int(time.time() * 1000)
@@ -60,5 +75,10 @@ class RateLimiter:
         except Exception as exc:
             logger.error("Redis rate limiter error on key=%s: %s", key, exc)
             if fail_closed:
-                raise ApiError(503, ErrorCode.RATE_LIMITED, "Service Unavailable", "Rate limiter unavailable.") from exc
+                raise ApiError(
+                    503,
+                    ErrorCode.RATE_LIMITED,
+                    "Service Unavailable",
+                    "Rate limiter unavailable.",
+                ) from exc
             return RateLimitResult(True, 0, limit, limit)

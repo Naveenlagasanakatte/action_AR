@@ -3,7 +3,6 @@ from fastapi.testclient import TestClient
 from app.config import Settings
 from app.main import create_app
 
-
 def test_health_returns_ok_with_version_and_uptime():
     app = create_app(Settings(app_version="0.1.0-test"), init_infra=False)
     with TestClient(app) as client:

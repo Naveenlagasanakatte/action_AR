@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from sqlalchemy import (
     BigInteger,
@@ -20,7 +20,7 @@ from app.db.base import Base
 
 
 def utcnow() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 class User(Base):
@@ -44,11 +44,20 @@ class User(Base):
 class AuthIdentity(Base):
     __tablename__ = "auth_identities"
     __table_args__ = (
-        UniqueConstraint("provider", "provider_subject", name="uq_auth_identities_provider_subject"),
+        UniqueConstraint(
+            "provider",
+            "provider_subject",
+            name="uq_auth_identities_provider_subject",
+        ),
     )
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
     provider = Column(String(32), nullable=False)
     provider_subject = Column(String(256), nullable=False)
     email = Column(String(320), nullable=True)
@@ -107,7 +116,12 @@ class UserLoadout(Base):
     )
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
     slot_index = Column(Integer, nullable=False)
     weapon_id = Column(String(32), ForeignKey("weapon_catalog.weapon_id"), nullable=False)
     tactical_item = Column(String(32), nullable=False, default="emp_grenade")
@@ -125,7 +139,11 @@ class Match(Base):
     mode = Column(String(16), nullable=False)
     room_code = Column(String(6), nullable=True)
     winner_team = Column(String(16), nullable=True)
-    mvp_user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    mvp_user_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
     duration_s = Column(Integer, nullable=False, default=0)
     started_at = Column(DateTime(timezone=True), nullable=False, default=utcnow)
     ended_at = Column(DateTime(timezone=True), nullable=True)
@@ -135,13 +153,20 @@ class MatchStat(Base):
     __tablename__ = "match_stats"
     __table_args__ = (
         CheckConstraint("shots_hit <= shots_fired", name="match_stats_hits_le_fired"),
-        CheckConstraint("kills >= 0 AND deaths >= 0 AND shots_fired >= 0 AND shots_hit >= 0", name="match_stats_nonneg"),
+        CheckConstraint(
+            "kills >= 0 AND deaths >= 0 AND shots_fired >= 0 AND shots_hit >= 0",
+            name="match_stats_nonneg",
+        ),
         UniqueConstraint("match_id", "user_id", name="uq_match_stats_match_user"),
         Index("ix_match_stats_user_id", "user_id"),
     )
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    match_id = Column(UUID(as_uuid=True), ForeignKey("matches.id", ondelete="CASCADE"), nullable=False)
+    match_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("matches.id", ondelete="CASCADE"),
+        nullable=False,
+    )
     user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     team_id = Column(String(16), nullable=False, default="none")
     kills = Column(Integer, nullable=False, default=0)
@@ -172,7 +197,12 @@ class PlayerReward(Base):
     __tablename__ = "player_rewards"
     __table_args__ = (
         CheckConstraint("status IN ('pending', 'claimed')", name="reward_status_valid"),
-        UniqueConstraint("user_id", "source_type", "source_id", name="uq_player_rewards_idempotent"),
+        UniqueConstraint(
+            "user_id",
+            "source_type",
+            "source_id",
+            name="uq_player_rewards_idempotent",
+        ),
         Index("ix_player_rewards_user_status", "user_id", "status"),
     )
 
@@ -192,7 +222,8 @@ class PurchaseTransaction(Base):
     __table_args__ = (
         CheckConstraint("platform IN ('apple', 'google', 'sandbox')", name="iap_platform_valid"),
         CheckConstraint(
-            "status IN ('created','pending','verification','granted','cancelled','failed','rejected','refunded','revoked')",
+            "status IN ('created','pending','verification','granted',"
+            "'cancelled','failed','rejected','refunded','revoked')",
             name="iap_status_valid",
         ),
         UniqueConstraint("platform", "store_transaction_id", name="uq_purchase_platform_tx"),
@@ -222,7 +253,11 @@ class PlayerEntitlement(Base):
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     product_id = Column(String(128), nullable=False)
-    transaction_id = Column(UUID(as_uuid=True), ForeignKey("purchase_transactions.id", ondelete="SET NULL"), nullable=True)
+    transaction_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("purchase_transactions.id", ondelete="SET NULL"),
+        nullable=True,
+    )
     active = Column(Boolean, nullable=False, default=True)
     granted_at = Column(DateTime(timezone=True), nullable=False, default=utcnow)
     revoked_at = Column(DateTime(timezone=True), nullable=True)
@@ -231,7 +266,11 @@ class PlayerEntitlement(Base):
 class LeaderboardScore(Base):
     __tablename__ = "leaderboard_scores"
 
-    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    user_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
     global_score = Column(BigInteger, nullable=False, default=0)
     matches_played = Column(Integer, nullable=False, default=0)
     updated_at = Column(DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow)

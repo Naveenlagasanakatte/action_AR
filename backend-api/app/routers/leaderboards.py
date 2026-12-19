@@ -1,3 +1,5 @@
+from typing import Annotated
+
 from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -14,10 +16,10 @@ def _get_redis(request: Request):
 @router.get("/global", summary="Get global leaderboard")
 async def get_global(
     request: Request,
-    limit: int = Query(default=20, ge=1, le=100),
-    offset: int = Query(default=0, ge=0),
-    db: AsyncSession = Depends(get_db_session),
-    clock: Clock = Depends(get_clock),
+    db: Annotated[AsyncSession, Depends(get_db_session)],
+    clock: Annotated[Clock, Depends(get_clock)],
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    offset: Annotated[int, Query(ge=0)] = 0,
 ) -> dict:
     svc = LeaderboardService(db, _get_redis(request))
     return await svc.get_board("global", clock.now(), limit=limit, offset=offset)
@@ -26,10 +28,10 @@ async def get_global(
 @router.get("/daily", summary="Get UTC daily leaderboard")
 async def get_daily(
     request: Request,
-    limit: int = Query(default=20, ge=1, le=100),
-    offset: int = Query(default=0, ge=0),
-    db: AsyncSession = Depends(get_db_session),
-    clock: Clock = Depends(get_clock),
+    db: Annotated[AsyncSession, Depends(get_db_session)],
+    clock: Annotated[Clock, Depends(get_clock)],
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    offset: Annotated[int, Query(ge=0)] = 0,
 ) -> dict:
     svc = LeaderboardService(db, _get_redis(request))
     return await svc.get_board("daily", clock.now(), limit=limit, offset=offset)
@@ -38,10 +40,10 @@ async def get_daily(
 @router.get("/weekly", summary="Get UTC ISO-week leaderboard")
 async def get_weekly(
     request: Request,
-    limit: int = Query(default=20, ge=1, le=100),
-    offset: int = Query(default=0, ge=0),
-    db: AsyncSession = Depends(get_db_session),
-    clock: Clock = Depends(get_clock),
+    db: Annotated[AsyncSession, Depends(get_db_session)],
+    clock: Annotated[Clock, Depends(get_clock)],
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    offset: Annotated[int, Query(ge=0)] = 0,
 ) -> dict:
     svc = LeaderboardService(db, _get_redis(request))
     return await svc.get_board("weekly", clock.now(), limit=limit, offset=offset)
@@ -50,9 +52,9 @@ async def get_weekly(
 @router.get("/me", summary="Get current player's ranks across leaderboards")
 async def get_my_ranks(
     request: Request,
-    user=Depends(get_current_user),
-    db: AsyncSession = Depends(get_db_session),
-    clock: Clock = Depends(get_clock),
+    user: Annotated[object, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db_session)],
+    clock: Annotated[Clock, Depends(get_clock)],
 ) -> dict:
     svc = LeaderboardService(db, _get_redis(request))
     return await svc.get_player_ranks(user.id, clock.now())

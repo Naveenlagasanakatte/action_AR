@@ -1,6 +1,4 @@
 from dataclasses import dataclass
-from typing import Dict, List
-
 
 @dataclass(frozen=True)
 class TacticalItemSpec:
@@ -38,7 +36,7 @@ class IapProductSpec:
     is_cosmetic_only: bool = True
 
 
-TACTICAL_CATALOG: Dict[str, TacticalItemSpec] = {
+TACTICAL_CATALOG: dict[str, TacticalItemSpec] = {
     "emp_grenade": TacticalItemSpec(
         item_id="emp_grenade",
         display_name="EMP Grenade",
@@ -80,7 +78,7 @@ TACTICAL_CATALOG: Dict[str, TacticalItemSpec] = {
     ),
 }
 
-SKIN_CATALOG: Dict[str, CosmeticSkinSpec] = {
+SKIN_CATALOG: dict[str, CosmeticSkinSpec] = {
     "default": CosmeticSkinSpec(
         skin_id="default",
         display_name="Standard Issue Matte",
@@ -119,7 +117,7 @@ SKIN_CATALOG: Dict[str, CosmeticSkinSpec] = {
     ),
 }
 
-IAP_PRODUCTS: Dict[str, IapProductSpec] = {
+IAP_PRODUCTS: dict[str, IapProductSpec] = {
     "com.lightwars.skin.solar_flare": IapProductSpec(
         product_id="com.lightwars.skin.solar_flare",
         display_name="Solar Flare Weapon Skin",
@@ -138,7 +136,7 @@ IAP_PRODUCTS: Dict[str, IapProductSpec] = {
     ),
 }
 
-WEAPON_METADATA: Dict[str, dict] = {
+WEAPON_METADATA: dict[str, dict] = {
     "pistol": {
         "category": "sidearm",
         "description": "Balanced semi-auto energy pistol.",
@@ -176,13 +174,13 @@ def level_up_coin_bonus(new_level: int) -> int:
     return 50 + (max(1, new_level) * 10)
 
 
-def list_all_tacticals() -> List[TacticalItemSpec]:
+def list_all_tacticals() -> list[TacticalItemSpec]:
     return list(TACTICAL_CATALOG.values())
 
 
-def list_all_skins() -> List[CosmeticSkinSpec]:
+def list_all_skins() -> list[CosmeticSkinSpec]:
     return list(SKIN_CATALOG.values())
 
 
-def list_all_iap_products() -> List[IapProductSpec]:
+def list_all_iap_products() -> list[IapProductSpec]:
     return list(IAP_PRODUCTS.values())

@@ -1,5 +1,4 @@
 import os
-from typing import Dict, List
 
 from pydantic import BaseModel, Field
 
@@ -14,16 +13,29 @@ DEFAULT_DEV_JWT = "dev-only-insecure-secret-key-at-least-32-bytes-long"
 
 class _BaseCfg(BaseSettings if BaseSettings is not None else BaseModel):  # type: ignore[misc]
     if SettingsConfigDict is not None:
-        model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+        model_config = SettingsConfigDict(
+            env_file=".env",
+            env_file_encoding="utf-8",
+            extra="ignore",
+        )
 
     app_env: str = Field(default_factory=lambda: os.getenv("APP_ENV", "development"))
     app_version: str = Field(default_factory=lambda: os.getenv("APP_VERSION", "0.1.0"))
     log_level: str = Field(default_factory=lambda: os.getenv("LOG_LEVEL", "INFO"))
-    min_client_version: str = Field(default_factory=lambda: os.getenv("MIN_CLIENT_VERSION", "0.1.0"))
-    public_base_url: str = Field(default_factory=lambda: os.getenv("PUBLIC_BASE_URL", "https://lightwars.example.com"))
+    min_client_version: str = Field(default_factory=lambda: os.getenv(
+        "MIN_CLIENT_VERSION",
+        "0.1.0",
+    ))
+    public_base_url: str = Field(default_factory=lambda: os.getenv(
+        "PUBLIC_BASE_URL",
+        "https://lightwars.example.com",
+    ))
 
     postgres_user: str = Field(default_factory=lambda: os.getenv("POSTGRES_USER", "lightwars"))
-    postgres_password: str = Field(default_factory=lambda: os.getenv("POSTGRES_PASSWORD", "lightwars_dev_only"))
+    postgres_password: str = Field(default_factory=lambda: os.getenv(
+        "POSTGRES_PASSWORD",
+        "lightwars_dev_only",
+    ))
     postgres_db: str = Field(default_factory=lambda: os.getenv("POSTGRES_DB", "lightwars"))
     postgres_host: str = Field(default_factory=lambda: os.getenv("POSTGRES_HOST", "localhost"))
     postgres_port: int = Field(default_factory=lambda: int(os.getenv("POSTGRES_PORT", "5432")))
@@ -36,7 +48,10 @@ class _BaseCfg(BaseSettings if BaseSettings is not None else BaseModel):  # type
     readiness_timeout_s: float = 1.5
 
     # Auth & JWT
-    jwt_secret_keys: str = Field(default_factory=lambda: os.getenv("JWT_SECRET_KEYS", DEFAULT_DEV_JWT))
+    jwt_secret_keys: str = Field(default_factory=lambda: os.getenv(
+        "JWT_SECRET_KEYS",
+        DEFAULT_DEV_JWT,
+    ))
     jwt_active_kid: str = Field(default_factory=lambda: os.getenv("JWT_ACTIVE_KID", "dev-k1"))
     jwt_issuer: str = "lightwars-api"
     jwt_audience: str = "lightwars-client"
@@ -45,14 +60,29 @@ class _BaseCfg(BaseSettings if BaseSettings is not None else BaseModel):  # type
     refresh_grace_seconds: int = 10
 
     # EdDSA Match Ticket
-    ticket_private_key_path: str = Field(default_factory=lambda: os.getenv("TICKET_PRIVATE_KEY_PATH", ""))
-    ticket_public_key_path: str = Field(default_factory=lambda: os.getenv("TICKET_PUBLIC_KEY_PATH", ""))
+    ticket_private_key_path: str = Field(default_factory=lambda: os.getenv(
+        "TICKET_PRIVATE_KEY_PATH",
+        "",
+    ))
+    ticket_public_key_path: str = Field(default_factory=lambda: os.getenv(
+        "TICKET_PUBLIC_KEY_PATH",
+        "",
+    ))
     ticket_ttl_seconds: int = 300
 
     # Rooms & Match Server
-    room_ttl_seconds: int = Field(default_factory=lambda: int(os.getenv("ROOM_TTL_SECONDS", "1800")))
-    room_max_ttl_seconds: int = Field(default_factory=lambda: int(os.getenv("ROOM_MAX_TTL_SECONDS", "14400")))
-    match_server_public_addrs: str = Field(default_factory=lambda: os.getenv("MATCH_SERVER_PUBLIC_ADDRS", "127.0.0.1:7777:local"))
+    room_ttl_seconds: int = Field(default_factory=lambda: int(os.getenv(
+        "ROOM_TTL_SECONDS",
+        "1800",
+    )))
+    room_max_ttl_seconds: int = Field(default_factory=lambda: int(os.getenv(
+        "ROOM_MAX_TTL_SECONDS",
+        "14400",
+    )))
+    match_server_public_addrs: str = Field(default_factory=lambda: os.getenv(
+        "MATCH_SERVER_PUBLIC_ADDRS",
+        "127.0.0.1:7777:local",
+    ))
 
     # Scoring & Solo Limits (placeholders for Phase 10)
     solo_daily_xp_cap: int = 1500
@@ -71,8 +101,14 @@ class _BaseCfg(BaseSettings if BaseSettings is not None else BaseModel):  # type
     max_body_bytes: int = 16384
     request_timeout_s: float = 10.0
 
-    service_keys: str = Field(default_factory=lambda: os.getenv("SERVICE_KEYS", "match-server:dev-hmac-secret-change-in-prod"))
-    trusted_proxies: str = Field(default_factory=lambda: os.getenv("TRUSTED_PROXIES", "127.0.0.1/32"))
+    service_keys: str = Field(default_factory=lambda: os.getenv(
+        "SERVICE_KEYS",
+        "match-server:dev-hmac-secret-change-in-prod",
+    ))
+    trusted_proxies: str = Field(default_factory=lambda: os.getenv(
+        "TRUSTED_PROXIES",
+        "127.0.0.1/32",
+    ))
     internal_allowed_ips: str = Field(default_factory=lambda: os.getenv("INTERNAL_ALLOWED_IPS", ""))
 
     @property
@@ -93,11 +129,11 @@ class _BaseCfg(BaseSettings if BaseSettings is not None else BaseModel):  # type
             f"@{self.postgres_host}:{self.postgres_port}/{self.postgres_db}"
         )
 
-    def parsed_jwt_keys(self) -> List[str]:
+    def parsed_jwt_keys(self) -> list[str]:
         return [k.strip() for k in self.jwt_secret_keys.split(",") if k.strip()]
 
-    def parsed_service_keys(self) -> Dict[str, str]:
-        out: Dict[str, str] = {}
+    def parsed_service_keys(self) -> dict[str, str]:
+        out: dict[str, str] = {}
         for item in self.service_keys.split(","):
             if ":" in item:
                 sid, sec = item.split(":", 1)
@@ -109,7 +145,9 @@ class _BaseCfg(BaseSettings if BaseSettings is not None else BaseModel):  # type
             return
         keys = self.parsed_jwt_keys()
         if not keys or any(k == DEFAULT_DEV_JWT or len(k.encode("utf-8")) < 32 for k in keys):
-            raise RuntimeError("Refusing to start in production with default, empty, or <32-byte JWT secret.")
+            raise RuntimeError(
+                "Refusing to start in production with default, empty, or <32-byte JWT secret."
+            )
 
 
 Settings = _BaseCfg

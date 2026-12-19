@@ -1,24 +1,27 @@
 import uuid
 from datetime import datetime, timedelta
-from typing import Dict, Optional, Tuple
 
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import AuthIdentity, RefreshToken, User
 
-
 class AuthRepository:
     def __init__(self, session: AsyncSession) -> None:
         self._db = session
 
     async def create_user(self, display_name: str, provider: str, now: datetime) -> User:
-        user = User(display_name=display_name, auth_provider=provider, created_at=now, updated_at=now)
+        user = User(
+            display_name=display_name,
+            auth_provider=provider,
+            created_at=now,
+            updated_at=now,
+        )
         self._db.add(user)
         await self._db.flush()
         return user
 
-    async def get_user(self, user_id: uuid.UUID) -> Optional[User]:
+    async def get_user(self, user_id: uuid.UUID) -> User | None:
         res = await self._db.execute(select(User).where(User.id == user_id))
         return res.scalar_one_or_none()
 
@@ -38,7 +41,7 @@ class AuthRepository:
         await self._db.flush()
         return rt
 
-    async def get_refresh_by_hash_for_update(self, token_hash: str) -> Optional[RefreshToken]:
+    async def get_refresh_by_hash_for_update(self, token_hash: str) -> RefreshToken | None:
         res = await self._db.execute(
             select(RefreshToken).where(RefreshToken.token_hash == token_hash).with_for_update()
         )
@@ -58,7 +61,7 @@ class AuthRepository:
             .values(revoked_at=now)
         )
 
-    async def get_identity(self, provider: str, subject: str) -> Optional[AuthIdentity]:
+    async def get_identity(self, provider: str, subject: str) -> AuthIdentity | None:
         res = await self._db.execute(
             select(AuthIdentity).where(
                 AuthIdentity.provider == provider,
@@ -89,14 +92,20 @@ class AuthRepository:
         await self._db.execute(
             update(User)
             .where(User.id == user_id)
-            .values(display_name="Deleted player", deleted_at=now, updated_at=now, auth_provider="deleted")
+            .values(
+                display_name="Deleted player",
+                deleted_at=now,
+                updated_at=now,
+                auth_provider="deleted",
+            )
         )
         await self._db.flush()
 
     async def purge_expired_or_revoked_tokens(self, cutoff: datetime) -> int:
         res = await self._db.execute(
             delete(RefreshToken).where(
-                (RefreshToken.expires_at < cutoff) | (RefreshToken.revoked_at.is_not(None) & (RefreshToken.revoked_at < cutoff))
+                (RefreshToken.expires_at < cutoff)
+                | (RefreshToken.revoked_at.is_not(None) & (RefreshToken.revoked_at < cutoff))
             )
         )
         return int(res.rowcount or 0)

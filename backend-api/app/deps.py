@@ -1,8 +1,8 @@
-import ipaddress
 import uuid
-from datetime import datetime, timezone
-from typing import AsyncGenerator
+from datetime import UTC, datetime
+from typing import Annotated, AsyncGenerator
 
+import ipaddress
 import jwt
 from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -24,7 +24,7 @@ bearer_scheme = HTTPBearer(auto_error=False)
 
 class Clock:
     def now(self) -> datetime:
-        return datetime.now(timezone.utc)
+        return datetime.now(UTC)
 
 
 def get_clock(request: Request) -> Clock:
@@ -42,7 +42,10 @@ def get_client_ip(request: Request) -> str:
     if xff:
         try:
             peer = ipaddress.ip_address(peer_ip)
-            trusted = [ipaddress.ip_network(n.strip(), strict=False) for n in settings.trusted_proxies.split(",") if n.strip()]
+            trusted = [ipaddress.ip_network(
+                n.strip(),
+                strict=False,
+            ) for n in settings.trusted_proxies.split(",") if n.strip()]
             if any(peer in net for net in trusted):
                 return xff.split(",")[0].strip()
         except ValueError:
@@ -61,7 +64,10 @@ async def get_db_session(request: Request) -> AsyncGenerator[AsyncSession, None]
             raise
 
 
-async def get_auth_service(request: Request, db: AsyncSession = Depends(get_db_session)) -> AuthService:
+async def get_auth_service(
+    request: Request,
+    db: Annotated[AsyncSession, Depends(get_db_session)],
+) -> AuthService:
     return AuthService(
         AuthRepository(db),
         request.app.state.access_tokens,
@@ -70,10 +76,16 @@ async def get_auth_service(request: Request, db: AsyncSession = Depends(get_db_s
     )
 
 
-async def get_room_service(request: Request, db: AsyncSession = Depends(get_db_session)) -> RoomService:
+async def get_room_service(
+    request: Request,
+    db: Annotated[AsyncSession, Depends(get_db_session)],
+) -> RoomService:
     room_repo = getattr(request.app.state, "room_repo", None)
     if room_repo is None:
-        room_repo = RedisRoomRepository(request.app.state.redis, request.app.state.settings.room_max_ttl_seconds)
+        room_repo = RedisRoomRepository(
+            request.app.state.redis,
+            request.app.state.settings.room_max_ttl_seconds,
+        )
     return RoomService(
         room_repo,
         MatchRepository(db),
@@ -83,12 +95,23 @@ async def get_room_service(request: Request, db: AsyncSession = Depends(get_db_s
     )
 
 
-async def get_match_service(request: Request, db: AsyncSession = Depends(get_db_session)) -> MatchService:
+async def get_match_service(
+    request: Request,
+    db: Annotated[AsyncSession, Depends(get_db_session)],
+) -> MatchService:
     redis_client = getattr(request.app.state, "redis", None)
     room_repo = getattr(request.app.state, "room_repo", None)
     if room_repo is None and redis_client is not None:
-        room_repo = RedisRoomRepository(redis_client, request.app.state.settings.room_max_ttl_seconds)
-    return MatchService(MatchRepository(db), room_repo, request.app.state.settings, redis_client=redis_client)
+        room_repo = RedisRoomRepository(
+            redis_client,
+            request.app.state.settings.room_max_ttl_seconds,
+        )
+    return MatchService(
+        MatchRepository(db),
+        room_repo,
+        request.app.state.settings,
+        redis_client=redis_client,
+    )
 
 
 def get_rate_limiter(request: Request) -> RateLimiter:
@@ -97,9 +120,9 @@ def get_rate_limiter(request: Request) -> RateLimiter:
 
 async def get_current_user(
     request: Request,
-    creds: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
-    db: AsyncSession = Depends(get_db_session),
-    clock: Clock = Depends(get_clock),
+    creds: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
+    db: Annotated[AsyncSession, Depends(get_db_session)],
+    clock: Annotated[Clock, Depends(get_clock)],
 ):
     if creds is None or not creds.credentials:
         raise ApiError(401, ErrorCode.UNAUTHORIZED, "Unauthorized", "Missing Bearer token.")
@@ -107,13 +130,28 @@ async def get_current_user(
         claims = request.app.state.access_tokens.decode(creds.credentials, clock.now())
         uid = uuid.UUID(claims["sub"])
     except jwt.ExpiredSignatureError as exc:
-        raise ApiError(401, ErrorCode.TOKEN_EXPIRED, "Token Expired", "Access token expired.") from exc
+        raise ApiError(
+            401,
+            ErrorCode.TOKEN_EXPIRED,
+            "Token Expired",
+            "Access token expired.",
+        ) from exc
     except Exception as exc:
-        raise ApiError(401, ErrorCode.UNAUTHORIZED, "Invalid Token", "Access token is invalid.") from exc
+        raise ApiError(
+            401,
+            ErrorCode.UNAUTHORIZED,
+            "Invalid Token",
+            "Access token is invalid.",
+        ) from exc
 
     user = await AuthRepository(db).get_user(uid)
     if user is None or user.deleted_at is not None:
-        raise ApiError(401, ErrorCode.UNAUTHORIZED, "Account Unavailable", "User account does not exist or was deleted.")
+        raise ApiError(
+            401,
+            ErrorCode.UNAUTHORIZED,
+            "Account Unavailable",
+            "User account does not exist or was deleted.",
+        )
 
     user_id_ctx.set(str(user.id))
     return user

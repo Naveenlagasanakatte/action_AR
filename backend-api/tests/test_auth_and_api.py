@@ -1,20 +1,15 @@
-import hashlib
-import hmac
-import json
 import logging
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
-from fastapi.testclient import TestClient
 import pytest
+from fastapi.testclient import TestClient
 
 from app.config import Settings
-from app.deps import Clock, get_auth_service, get_clock, get_db_session, get_match_service, get_rate_limiter, get_room_service
+from app.deps import Clock, get_auth_service, get_clock, get_db_session, get_rate_limiter
 from app.main import create_app
 from app.services.auth_service import AuthService, FakeIdentityVerifier
-from app.services.match_service import MatchService
 from app.services.rate_limiter import RateLimitResult
-
 
 class FakeUser:
     def __init__(self, uid: uuid.UUID, name: str, provider: str = "guest"):
@@ -24,7 +19,7 @@ class FakeUser:
         self.xp = 0
         self.coins = 0
         self.deleted_at = None
-        self.updated_at = datetime.now(timezone.utc)
+        self.updated_at = datetime.now(UTC)
 
 
 class FakeRefreshRow:
@@ -70,7 +65,11 @@ class InMemAuthRepo:
         return self.identities.get((provider, subject))
 
     async def create_identity(self, uid, provider, subject, email, verified, now):
-        obj = type("Ident", (), {"user_id": uid, "provider": provider, "provider_subject": subject})()
+        obj = type(
+            "Ident",
+            (),
+            {"user_id": uid, "provider": provider, "provider_subject": subject},
+        )()
         self.identities[(provider, subject)] = obj
         return obj
 
@@ -91,13 +90,22 @@ def test_production_refuses_weak_jwt_secret():
 def test_auth_lifecycle_grace_reuse_and_rfc7807_validation(caplog):
     app = create_app(Settings(app_env="development"), init_infra=False)
     repo = InMemAuthRepo()
-    fake_clock = type("FakeClock", (Clock,), {"t": datetime(2026, 12, 19, 12, 0, 0, tzinfo=timezone.utc), "now": lambda self: self.t})()
+    fake_clock = type(
+        "FakeClock",
+        (Clock,),
+        {"t": datetime(2026, 12, 19, 12, 0, 0, tzinfo=UTC), "now": lambda self: self.t},
+    )()
 
     async def _db():
         yield None
 
     async def _auth_svc():
-        return AuthService(repo, app.state.access_tokens, app.state.settings, {"fake": FakeIdentityVerifier()})
+        return AuthService(
+            repo,
+            app.state.access_tokens,
+            app.state.settings,
+            {"fake": FakeIdentityVerifier()},
+        )
 
     class AllowAllLimiter:
         async def check(self, key, limit, window_seconds, fail_closed=False):
@@ -111,13 +119,19 @@ def test_auth_lifecycle_grace_reuse_and_rfc7807_validation(caplog):
     with caplog.at_level(logging.INFO):
         with TestClient(app) as client:
             # Extra field -> 422 RFC 7807 problem+json
-            bad = client.post("/v1/auth/guest", json={"platform": "android", "app_version": "0.1", "forged_admin": True})
+            bad = client.post(
+                "/v1/auth/guest",
+                json={"platform": "android", "app_version": "0.1", "forged_admin": True},
+            )
             assert bad.status_code == 422
             assert bad.headers["content-type"].startswith("application/problem+json")
             assert bad.json()["code"] == "validation_error"
 
             # Guest creation
-            g = client.post("/v1/auth/guest", json={"platform": "android", "app_version": "0.1", "display_name": "TesterOne"})
+            g = client.post(
+                "/v1/auth/guest",
+                json={"platform": "android", "app_version": "0.1", "display_name": "TesterOne"},
+            )
             assert g.status_code == 200
             r1 = g.json()["refresh_token"]
 
@@ -164,5 +178,8 @@ def test_config_jwks_and_hmac_verification():
         assert jwks.json()["keys"][0]["crv"] == "Ed25519"
 
         # Bad HMAC rejected on internal endpoint
-        bad_hmac = client.post("/internal/matches/11111111-1111-4111-8111-111111111111/result", json={})
+        bad_hmac = client.post(
+            "/internal/matches/11111111-1111-4111-8111-111111111111/result",
+            json={},
+        )
         assert bad_hmac.status_code == 401

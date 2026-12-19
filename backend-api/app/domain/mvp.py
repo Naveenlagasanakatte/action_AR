@@ -1,6 +1,5 @@
 from dataclasses import dataclass
-from typing import Iterable, Optional
-
+from typing import Iterable
 
 @dataclass(frozen=True)
 class MvpCandidate:
@@ -28,7 +27,7 @@ def compute_mvp_score(c: MvpCandidate) -> int:
     )
 
 
-def select_mvp(candidates: Iterable[MvpCandidate]) -> Optional[str]:
+def select_mvp(candidates: Iterable[MvpCandidate]) -> str | None:
     """
     Deterministic MVP selection.
     Tie-breaker order:

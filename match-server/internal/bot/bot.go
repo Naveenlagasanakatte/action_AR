@@ -11,9 +11,9 @@ const (
 )
 
 type Bot struct {
-	Slot      uint8
-	Kind      Behaviour
-	ShotSeq   uint32
+	Slot       uint8
+	Kind       Behaviour
+	ShotSeq    uint32
 	LastFireMs int64
 }
 

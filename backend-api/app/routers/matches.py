@@ -1,11 +1,18 @@
 import uuid
 from datetime import datetime
-from typing import List
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.deps import Clock, get_client_ip, get_clock, get_current_user, get_match_service, get_settings_dep
+from app.deps import (
+    Clock,
+    get_client_ip,
+    get_clock,
+    get_current_user,
+    get_match_service,
+    get_settings_dep,
+)
 from app.errors import ApiError, ErrorCode
 from app.services.match_service import MatchService
 
@@ -37,33 +44,50 @@ class InternalMatchResultRequest(BaseModel):
     started_at: datetime
     ended_at: datetime
     winner_team: str | None = Field(default=None, max_length=16)
-    players: List[InternalPlayerStat] = Field(min_length=1, max_length=12)
+    players: list[InternalPlayerStat] = Field(min_length=1, max_length=12)
 
 
-@router.post("/v1/matches/solo/complete", summary="Submit unverified Solo match summary for capped XP")
+@router.post(
+    "/v1/matches/solo/complete",
+    summary="Submit unverified Solo match summary for capped XP",
+)
 async def complete_solo(
     body: SoloCompleteRequest,
-    user=Depends(get_current_user),
-    svc: MatchService = Depends(get_match_service),
-    clock: Clock = Depends(get_clock),
+    user: Annotated[Any, Depends(get_current_user)],
+    svc: Annotated[MatchService, Depends(get_match_service)],
+    clock: Annotated[Clock, Depends(get_clock)],
 ) -> dict:
     return await svc.record_solo_complete(
-        user.id, body.wave_reached, body.kills, body.shots_fired, body.shots_hit, body.duration_s, clock.now()
+        user.id,
+        body.wave_reached,
+        body.kills,
+        body.shots_fired,
+        body.shots_hit,
+        body.duration_s,
+        clock.now(),
     )
 
 
-@router.post("/internal/matches/{match_id}/result", summary="HMAC-signed authoritative match result from Go match server")
+@router.post(
+    "/internal/matches/{match_id}/result",
+    summary="HMAC-signed authoritative match result from Go match server",
+)
 async def post_internal_match_result(
     match_id: uuid.UUID,
     request: Request,
-    svc: MatchService = Depends(get_match_service),
-    clock: Clock = Depends(get_clock),
-    settings=Depends(get_settings_dep),
+    svc: Annotated[MatchService, Depends(get_match_service)],
+    clock: Annotated[Clock, Depends(get_clock)],
+    settings: Annotated[Any, Depends(get_settings_dep)],
 ) -> dict:
     if settings.internal_allowed_ips:
         allowed = {ip.strip() for ip in settings.internal_allowed_ips.split(",") if ip.strip()}
         if get_client_ip(request) not in allowed:
-            raise ApiError(403, ErrorCode.FORBIDDEN, "Forbidden", "IP not allowed for internal endpoint.")
+            raise ApiError(
+                403,
+                ErrorCode.FORBIDDEN,
+                "Forbidden",
+                "IP not allowed for internal endpoint.",
+            )
 
     raw_body = await request.body()
     MatchService.verify_hmac_signature(

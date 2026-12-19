@@ -1,14 +1,13 @@
-import base64
 import hashlib
 import secrets
 import uuid
-from datetime import datetime, timedelta, timezone
-from typing import Any, Dict, List
+from datetime import datetime, timedelta
+from typing import Any
 
+import base64
 import jwt
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ed25519
-
 
 def generate_refresh_token() -> str:
     return secrets.token_urlsafe(32)  # >= 256 bits
@@ -21,7 +20,7 @@ def hash_refresh_token(raw_token: str) -> str:
 class AccessTokenService:
     def __init__(
         self,
-        keys: List[str],
+        keys: list[str],
         active_kid: str,
         issuer: str,
         audience: str,
@@ -53,12 +52,12 @@ class AccessTokenService:
             headers={"kid": self._active_kid},
         )
 
-    def decode(self, token: str, now: datetime | None = None) -> Dict[str, Any]:
+    def decode(self, token: str, now: datetime | None = None) -> dict[str, Any]:
         last_err: Exception | None = None
         options = {"require": ["iss", "aud", "sub", "iat", "exp", "jti", "typ"]}
         for key in self._keys:
             try:
-                claims: Dict[str, Any] = jwt.decode(
+                claims: dict[str, Any] = jwt.decode(
                     token,
                     key,
                     algorithms=["HS256"],
@@ -108,7 +107,7 @@ class MatchTicketService:
         mode: str = "ffa",
         cap: int = 4,
         players: int = 2,
-        lo: List[str] | None = None,
+        lo: list[str] | None = None,
     ) -> str:
         exp = now + timedelta(seconds=self._ttl_seconds)
         payload = {
@@ -129,7 +128,7 @@ class MatchTicketService:
         }
         return jwt.encode(payload, self._private_key, algorithm="EdDSA", headers={"kid": self._kid})
 
-    def verify(self, token: str) -> Dict[str, Any]:
+    def verify(self, token: str) -> dict[str, Any]:
         return jwt.decode(
             token,
             self._public_key,
@@ -137,10 +136,14 @@ class MatchTicketService:
             issuer=self._issuer,
             audience=self._audience,
             leeway=15,
-            options={"require": ["iss", "aud", "sub", "mid", "room", "team", "name", "jti", "iat", "exp"]},
+            options={
+                "require": [
+                    "iss", "aud", "sub", "mid", "room", "team", "name", "jti", "iat", "exp",
+                ],
+            },
         )
 
-    def jwks(self) -> Dict[str, Any]:
+    def jwks(self) -> dict[str, Any]:
         raw_pub = self._public_key.public_bytes(
             encoding=serialization.Encoding.Raw,
             format=serialization.PublicFormat.Raw,

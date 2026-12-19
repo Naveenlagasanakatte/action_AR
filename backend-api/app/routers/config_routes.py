@@ -1,3 +1,5 @@
+from typing import Annotated
+
 from fastapi import APIRouter, Depends, Request
 
 from app.config import Settings
@@ -8,13 +10,17 @@ router = APIRouter(tags=["Config"])
 
 @router.get("/v1/config", summary="Get client configuration and server time")
 async def get_config(
-    settings: Settings = Depends(get_settings_dep),
-    clock: Clock = Depends(get_clock),
+    settings: Annotated[Settings, Depends(get_settings_dep)],
+    clock: Annotated[Clock, Depends(get_clock)],
 ) -> dict:
     return {
         "min_client_version": settings.min_client_version,
         "server_time": clock.now().isoformat(),
-        "feature_flags": {"solo_enabled": True, "pvp_cloud_enabled": True, "pvp_lan_enabled": False},
+        "feature_flags": {
+            "solo_enabled": True,
+            "pvp_cloud_enabled": True,
+            "pvp_lan_enabled": False,
+        },
         "room_ttl_seconds": settings.room_ttl_seconds,
         "limits": {
             "ffa_min_players": 2,

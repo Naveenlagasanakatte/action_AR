@@ -1,15 +1,19 @@
 from collections import Counter
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import jwt
 import pytest
 
 from app.domain.codes import CODE_ALPHABET, generate_room_code, normalize_room_code
 from app.domain.display_name import DenylistContentFilter, validate_display_name
-from app.domain.progression import MAX_LEVEL, compute_progression, derive_unlocked_weapons, xp_for_level
+from app.domain.progression import (
+    MAX_LEVEL,
+    compute_progression,
+    derive_unlocked_weapons,
+    xp_for_level,
+)
 from app.domain.scoring import compute_pvp_xp, compute_solo_xp
 from app.domain.tokens import AccessTokenService, MatchTicketService
-
 
 def test_room_codes_alphabet_normalization_and_100k_uniformity():
     for bad in ("0", "O", "1", "I", "L"):
@@ -63,8 +67,14 @@ def test_display_name_validation_rejects_unicode_tricks():
 
 
 def test_access_jwt_and_match_ticket_security():
-    now = datetime.now(timezone.utc)
-    svc = AccessTokenService(["secret-key-at-least-32-bytes-long!!"], "k1", "lightwars-api", "lightwars-client", 900)
+    now = datetime.now(UTC)
+    svc = AccessTokenService(
+        ["secret-key-at-least-32-bytes-long!!"],
+        "k1",
+        "lightwars-api",
+        "lightwars-client",
+        900,
+    )
     tok = svc.issue("user-1", now)
     claims = svc.decode(tok, now)
     assert claims["sub"] == "user-1"
@@ -74,13 +84,28 @@ def test_access_jwt_and_match_ticket_security():
         svc.decode(tok, now + timedelta(minutes=20))
 
     # alg=none rejected
-    none_tok = jwt.encode({"sub": "user-1", "iss": "lightwars-api", "aud": "lightwars-client", "typ": "access"}, "", algorithm="none")
+    none_tok = jwt.encode(
+        {"sub": "user-1", "iss": "lightwars-api", "aud": "lightwars-client", "typ": "access"},
+        "",
+        algorithm="none",
+    )
     with pytest.raises(jwt.InvalidTokenError):
         svc.decode(none_tok, now)
 
     # EdDSA match ticket + JWKS (including Phase 8 additive claims)
     tickets = MatchTicketService()
-    mt = tickets.issue("u1", "m1", "K9X4P2", "blue", "Player-1", now, mode="teams", cap=6, players=4, lo=["pistol", "smg"])
+    mt = tickets.issue(
+        "u1",
+        "m1",
+        "K9X4P2",
+        "blue",
+        "Player-1",
+        now,
+        mode="teams",
+        cap=6,
+        players=4,
+        lo=["pistol", "smg"],
+    )
     verified = tickets.verify(mt)
     assert verified["aud"] == "lightwars-match"
     assert verified["mode"] == "teams"

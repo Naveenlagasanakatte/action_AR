@@ -1,5 +1,6 @@
 import hashlib
 import json
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Request, Response
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -16,7 +17,7 @@ router = APIRouter(prefix="/v1/weapons", tags=["Weapons"])
 async def list_weapons(
     request: Request,
     response: Response,
-    db: AsyncSession = Depends(get_db_session),
+    db: Annotated[AsyncSession, Depends(get_db_session)],
 ):
     rows = await MatchRepository(db).get_weapon_catalog()
     items = []
@@ -34,14 +35,21 @@ async def list_weapons(
                 "category": getattr(w, "category", meta.get("category", "sidearm")),
                 "description": getattr(w, "description", meta.get("description", "")),
                 "unlock_type": getattr(w, "unlock_type", meta.get("unlock_type", "level")),
-                "unlock_cost_coins": getattr(w, "unlock_cost_coins", meta.get("unlock_cost_coins", 0)),
+                "unlock_cost_coins": getattr(
+                    w,
+                    "unlock_cost_coins",
+                    meta.get("unlock_cost_coins", 0),
+                ),
                 "rarity": getattr(w, "rarity", meta.get("rarity", "common")),
                 "is_available": getattr(w, "is_available", True),
             }
         )
     etag = f'"{hashlib.sha256(json.dumps(items, sort_keys=True).encode()).hexdigest()[:16]}"'
     if request.headers.get("If-None-Match") == etag:
-        return Response(status_code=304, headers={"ETag": etag, "Cache-Control": "public, max-age=300"})
+        return Response(
+            status_code=304,
+            headers={"ETag": etag, "Cache-Control": "public, max-age=300"},
+        )
     response.headers["ETag"] = etag
     response.headers["Cache-Control"] = "public, max-age=300"
     return {"weapons": items}
@@ -50,8 +58,8 @@ async def list_weapons(
 @router.post("/{weapon_id}/unlock", summary="Unlock a weapon via player level or soft currency")
 async def unlock_weapon(
     weapon_id: str,
-    user=Depends(get_current_user),
-    db: AsyncSession = Depends(get_db_session),
-    clock: Clock = Depends(get_clock),
+    user: Annotated[Any, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db_session)],
+    clock: Annotated[Clock, Depends(get_clock)],
 ) -> dict:
     return await EconomyService(db).unlock_weapon(user, weapon_id, clock.now())

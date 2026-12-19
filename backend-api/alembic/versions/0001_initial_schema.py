@@ -1,6 +1,6 @@
 """Initial Phase 7 schema."""
-from alembic import op
 import sqlalchemy as sa
+from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision = "0001_initial_schema"
@@ -27,20 +27,34 @@ def upgrade() -> None:
     op.create_table(
         "auth_identities",
         sa.Column("id", postgresql.UUID(as_uuid=True), primary_key=True),
-        sa.Column("user_id", postgresql.UUID(as_uuid=True), sa.ForeignKey("users.id", ondelete="CASCADE"), nullable=False),
+        sa.Column(
+            "user_id",
+            postgresql.UUID(as_uuid=True),
+            sa.ForeignKey("users.id", ondelete="CASCADE"),
+            nullable=False,
+        ),
         sa.Column("provider", sa.String(32), nullable=False),
         sa.Column("provider_subject", sa.String(256), nullable=False),
         sa.Column("email", sa.String(320), nullable=True),
         sa.Column("email_verified", sa.Boolean(), nullable=False, server_default="false"),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
-        sa.UniqueConstraint("provider", "provider_subject", name="uq_auth_identities_provider_subject"),
+        sa.UniqueConstraint(
+            "provider",
+            "provider_subject",
+            name="uq_auth_identities_provider_subject",
+        ),
     )
     op.create_index("ix_auth_identities_user_id", "auth_identities", ["user_id"])
 
     op.create_table(
         "refresh_tokens",
         sa.Column("id", postgresql.UUID(as_uuid=True), primary_key=True),
-        sa.Column("user_id", postgresql.UUID(as_uuid=True), sa.ForeignKey("users.id", ondelete="CASCADE"), nullable=False),
+        sa.Column(
+            "user_id",
+            postgresql.UUID(as_uuid=True),
+            sa.ForeignKey("users.id", ondelete="CASCADE"),
+            nullable=False,
+        ),
         sa.Column("family_id", postgresql.UUID(as_uuid=True), nullable=False),
         sa.Column("token_hash", sa.String(64), nullable=False, unique=True),
         sa.Column("issued_at", sa.DateTime(timezone=True), nullable=False),
@@ -71,12 +85,25 @@ def upgrade() -> None:
     op.create_table(
         "user_loadouts",
         sa.Column("id", postgresql.UUID(as_uuid=True), primary_key=True),
-        sa.Column("user_id", postgresql.UUID(as_uuid=True), sa.ForeignKey("users.id", ondelete="CASCADE"), nullable=False),
+        sa.Column(
+            "user_id",
+            postgresql.UUID(as_uuid=True),
+            sa.ForeignKey("users.id", ondelete="CASCADE"),
+            nullable=False,
+        ),
         sa.Column("slot_index", sa.Integer(), nullable=False),
-        sa.Column("weapon_id", sa.String(32), sa.ForeignKey("weapon_catalog.weapon_id"), nullable=False),
+        sa.Column(
+            "weapon_id",
+            sa.String(32),
+            sa.ForeignKey("weapon_catalog.weapon_id"),
+            nullable=False,
+        ),
         sa.Column("tactical_item", sa.String(32), nullable=False, server_default="emp_grenade"),
         sa.Column("skin_id", sa.String(64), nullable=False, server_default="default"),
-        sa.CheckConstraint("slot_index >= 1 AND slot_index <= 3", name="ck_user_loadouts_loadout_slot_range"),
+        sa.CheckConstraint(
+            "slot_index >= 1 AND slot_index <= 3",
+            name="ck_user_loadouts_loadout_slot_range",
+        ),
         sa.UniqueConstraint("user_id", "slot_index", name="uq_user_loadouts_user_slot"),
     )
     op.create_index("ix_user_loadouts_user_id", "user_loadouts", ["user_id"])
@@ -89,15 +116,28 @@ def upgrade() -> None:
         sa.Column("winner_team", sa.String(16), nullable=True),
         sa.Column("started_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("ended_at", sa.DateTime(timezone=True), nullable=True),
-        sa.CheckConstraint("mode IN ('solo', 'ffa', 'teams')", name="ck_matches_matches_mode_valid"),
+        sa.CheckConstraint(
+            "mode IN ('solo', 'ffa', 'teams')",
+            name="ck_matches_matches_mode_valid",
+        ),
     )
     op.create_index("ix_matches_started_at", "matches", ["started_at"])
 
     op.create_table(
         "match_stats",
         sa.Column("id", postgresql.UUID(as_uuid=True), primary_key=True),
-        sa.Column("match_id", postgresql.UUID(as_uuid=True), sa.ForeignKey("matches.id", ondelete="CASCADE"), nullable=False),
-        sa.Column("user_id", postgresql.UUID(as_uuid=True), sa.ForeignKey("users.id", ondelete="CASCADE"), nullable=False),
+        sa.Column(
+            "match_id",
+            postgresql.UUID(as_uuid=True),
+            sa.ForeignKey("matches.id", ondelete="CASCADE"),
+            nullable=False,
+        ),
+        sa.Column(
+            "user_id",
+            postgresql.UUID(as_uuid=True),
+            sa.ForeignKey("users.id", ondelete="CASCADE"),
+            nullable=False,
+        ),
         sa.Column("team_id", sa.String(16), nullable=False, server_default="none"),
         sa.Column("kills", sa.Integer(), nullable=False, server_default="0"),
         sa.Column("deaths", sa.Integer(), nullable=False, server_default="0"),
@@ -105,8 +145,14 @@ def upgrade() -> None:
         sa.Column("shots_hit", sa.Integer(), nullable=False, server_default="0"),
         sa.Column("xp_awarded", sa.Integer(), nullable=False, server_default="0"),
         sa.Column("flagged", sa.Boolean(), nullable=False, server_default="false"),
-        sa.CheckConstraint("shots_hit <= shots_fired", name="ck_match_stats_match_stats_hits_le_fired"),
-        sa.CheckConstraint("kills >= 0 AND deaths >= 0 AND shots_fired >= 0 AND shots_hit >= 0", name="ck_match_stats_match_stats_nonneg"),
+        sa.CheckConstraint(
+            "shots_hit <= shots_fired",
+            name="ck_match_stats_match_stats_hits_le_fired",
+        ),
+        sa.CheckConstraint(
+            "kills >= 0 AND deaths >= 0 AND shots_fired >= 0 AND shots_hit >= 0",
+            name="ck_match_stats_match_stats_nonneg",
+        ),
         sa.UniqueConstraint("match_id", "user_id", name="uq_match_stats_match_user"),
     )
     op.create_index("ix_match_stats_user_id", "match_stats", ["user_id"])

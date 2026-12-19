@@ -49,28 +49,28 @@ type PlayerHistSnap struct {
 }
 
 type PlayerState struct {
-	Slot              uint8
-	UserID            string
-	Team              string
-	Connected         bool
-	DisconnectedAtMs  int64
-	Loadout           [3]uint8
-	LoadoutCount      int
-	EquippedWeapon    uint8
-	SwitchUntilMs     int64
-	Ammo              [8]uint16
-	ReloadingUntilMs  int64
-	LastShotClaimMs   int64
-	LastShotSeq       uint32
-	HasShot           bool
-	HP                int
-	Shield            int
-	Alive             bool
-	LastDamageMs      int64
-	RespawnAtMs       int64
-	ProtectUntilMs    int64
-	PosX, PosY, PosZ  int16
-	HasPose           bool
+	Slot                    uint8
+	UserID                  string
+	Team                    string
+	Connected               bool
+	DisconnectedAtMs        int64
+	Loadout                 [3]uint8
+	LoadoutCount            int
+	EquippedWeapon          uint8
+	SwitchUntilMs           int64
+	Ammo                    [8]uint16
+	ReloadingUntilMs        int64
+	LastShotClaimMs         int64
+	LastShotSeq             uint32
+	HasShot                 bool
+	HP                      int
+	Shield                  int
+	Alive                   bool
+	LastDamageMs            int64
+	RespawnAtMs             int64
+	ProtectUntilMs          int64
+	PosX, PosY, PosZ        int16
+	HasPose                 bool
 	Kills                   int
 	Deaths                  int
 	ShotsFired              int
@@ -79,9 +79,9 @@ type PlayerState struct {
 	TacticalCharges         uint8
 	TacticalCooldownUntilMs int64
 	Trust                   anticheat.TrustTracker
-	Hist              [HistoryRingLen]PlayerHistSnap
-	HistHead          int
-	HistCount         int
+	Hist                    [HistoryRingLen]PlayerHistSnap
+	HistHead                int
+	HistCount               int
 }
 
 type RoomState struct {

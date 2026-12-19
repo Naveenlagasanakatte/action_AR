@@ -2,7 +2,7 @@ import hashlib
 import uuid
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any, Dict, Protocol
+from typing import Any, Protocol
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -10,7 +10,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.models import PlayerEntitlement, PlayerInventory, PurchaseTransaction, User
 from app.domain.economy import IAP_PRODUCTS
 from app.errors import ApiError, ErrorCode
-
 
 @dataclass(frozen=True)
 class ReceiptVerificationResult:
@@ -20,7 +19,13 @@ class ReceiptVerificationResult:
 
 
 class IReceiptVerifier(Protocol):
-    async def verify(self, platform: str, product_id: str, transaction_id: str, receipt_or_token: str) -> ReceiptVerificationResult:
+    async def verify(
+        self,
+        platform: str,
+        product_id: str,
+        transaction_id: str,
+        receipt_or_token: str,
+    ) -> ReceiptVerificationResult:
         ...
 
 
@@ -33,10 +38,25 @@ class AppleStoreVerifier:
     def __init__(self, configured: bool = False) -> None:
         self._configured = configured
 
-    async def verify(self, platform: str, product_id: str, transaction_id: str, receipt_or_token: str) -> ReceiptVerificationResult:
+    async def verify(
+        self,
+        platform: str,
+        product_id: str,
+        transaction_id: str,
+        receipt_or_token: str,
+    ) -> ReceiptVerificationResult:
         if not self._configured:
-            raise ApiError(503, ErrorCode.NOT_CONFIGURED, "Apple IAP Not Configured", "App Store Server API credentials are missing.")
-        return ReceiptVerificationResult(valid=False, status="rejected", reason="Not implemented without live Apple JWKS")
+            raise ApiError(
+                503,
+                ErrorCode.NOT_CONFIGURED,
+                "Apple IAP Not Configured",
+                "App Store Server API credentials are missing.",
+            )
+        return ReceiptVerificationResult(
+            valid=False,
+            status="rejected",
+            reason="Not implemented without live Apple JWKS",
+        )
 
 
 class GooglePlayVerifier:
@@ -48,22 +68,55 @@ class GooglePlayVerifier:
     def __init__(self, configured: bool = False) -> None:
         self._configured = configured
 
-    async def verify(self, platform: str, product_id: str, transaction_id: str, receipt_or_token: str) -> ReceiptVerificationResult:
+    async def verify(
+        self,
+        platform: str,
+        product_id: str,
+        transaction_id: str,
+        receipt_or_token: str,
+    ) -> ReceiptVerificationResult:
         if not self._configured:
-            raise ApiError(503, ErrorCode.NOT_CONFIGURED, "Google IAP Not Configured", "Google Play service account credentials are missing.")
-        return ReceiptVerificationResult(valid=False, status="rejected", reason="Not implemented without live Play API")
+            raise ApiError(
+                503,
+                ErrorCode.NOT_CONFIGURED,
+                "Google IAP Not Configured",
+                "Google Play service account credentials are missing.",
+            )
+        return ReceiptVerificationResult(
+            valid=False,
+            status="rejected",
+            reason="Not implemented without live Play API",
+        )
 
 
 class SandboxReceiptVerifier:
     """Development/test verifier enabled only when ENV != production."""
 
-    async def verify(self, platform: str, product_id: str, transaction_id: str, receipt_or_token: str) -> ReceiptVerificationResult:
+    async def verify(
+        self,
+        platform: str,
+        product_id: str,
+        transaction_id: str,
+        receipt_or_token: str,
+    ) -> ReceiptVerificationResult:
         if receipt_or_token.startswith("REJECT"):
-            return ReceiptVerificationResult(valid=False, status="rejected", reason="Sandbox rejected token")
+            return ReceiptVerificationResult(
+                valid=False,
+                status="rejected",
+                reason="Sandbox rejected token",
+            )
         if receipt_or_token.startswith("REFUND"):
-            return ReceiptVerificationResult(valid=False, status="refunded", reason="Sandbox refunded")
+            return ReceiptVerificationResult(
+                valid=False,
+                status="refunded",
+                reason="Sandbox refunded",
+            )
         if receipt_or_token.startswith("PENDING"):
-            return ReceiptVerificationResult(valid=False, status="pending", reason="Awaiting store settlement")
+            return ReceiptVerificationResult(
+                valid=False,
+                status="pending",
+                reason="Awaiting store settlement",
+            )
         return ReceiptVerificationResult(valid=True, status="granted", reason="Sandbox verified")
 
 
@@ -80,10 +133,15 @@ class IapService:
         store_transaction_id: str,
         receipt_or_token: str,
         now: datetime,
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         spec = IAP_PRODUCTS.get(product_id)
         if spec is None:
-            raise ApiError(404, ErrorCode.NOT_FOUND, "Unknown Product", f"Unknown IAP product '{product_id}'.")
+            raise ApiError(
+                404,
+                ErrorCode.NOT_FOUND,
+                "Unknown Product",
+                f"Unknown IAP product '{product_id}'.",
+            )
 
         token_hash = hashlib.sha256(receipt_or_token.encode("utf-8")).hexdigest()
 
@@ -98,7 +156,12 @@ class IapService:
 
         if existing_tx is not None:
             if existing_tx.user_id != user.id:
-                raise ApiError(409, ErrorCode.CONFLICT, "Transaction Belongs To Another User", "Duplicate store transaction.")
+                raise ApiError(
+                    409,
+                    ErrorCode.CONFLICT,
+                    "Transaction Belongs To Another User",
+                    "Duplicate store transaction.",
+                )
             if existing_tx.status == "granted":
                 return {
                     "transaction_id": str(existing_tx.id),
@@ -125,7 +188,12 @@ class IapService:
             tx.status = "verification"
             tx.updated_at = now
 
-        res = await self._verifier.verify(platform, product_id, store_transaction_id, receipt_or_token)
+        res = await self._verifier.verify(
+            platform,
+            product_id,
+            store_transaction_id,
+            receipt_or_token,
+        )
         tx.status = res.status
         tx.raw_status_reason = res.reason
         tx.updated_at = now
@@ -150,7 +218,13 @@ class IapService:
             }
 
         tx.verified_at = now
-        await self._grant_entitlement_and_skins(user.id, tx.id, product_id, spec.granted_skin_ids, now)
+        await self._grant_entitlement_and_skins(
+            user.id,
+            tx.id,
+            product_id,
+            spec.granted_skin_ids,
+            now,
+        )
         return {
             "transaction_id": str(tx.id),
             "product_id": product_id,

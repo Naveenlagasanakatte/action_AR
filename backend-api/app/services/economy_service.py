@@ -1,7 +1,7 @@
 import json
 import uuid
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -41,16 +41,20 @@ class EconomyService:
     async def _get_inventory_set(self, user_id: uuid.UUID) -> set[tuple[str, str]]:
         rows = (
             await self._db.execute(
-                select(PlayerInventory.item_type, PlayerInventory.item_id).where(PlayerInventory.user_id == user_id)
+                select(
+                    PlayerInventory.item_type,
+                    PlayerInventory.item_id,
+                ).where(PlayerInventory.user_id == user_id)
             )
         ).all()
         return {(r[0], r[1]) for r in rows}
 
-    async def get_inventory(self, user: User, now: datetime) -> Dict[str, Any]:
+    async def get_inventory(self, user: User, now: datetime) -> dict[str, Any]:
         await self.ensure_starter_inventory(user, now)
         rows = (
             await self._db.execute(
-                select(PlayerInventory).where(PlayerInventory.user_id == user.id).order_by(PlayerInventory.acquired_at)
+                select(PlayerInventory)
+                    .where(PlayerInventory.user_id == user.id).order_by(PlayerInventory.acquired_at)
             )
         ).scalars().all()
         weapons = [r.item_id for r in rows if r.item_type == "weapon"]
@@ -71,13 +75,19 @@ class EconomyService:
             ],
         }
 
-    async def unlock_weapon(self, user: User, weapon_id: str, now: datetime) -> Dict[str, Any]:
+    async def unlock_weapon(self, user: User, weapon_id: str, now: datetime) -> dict[str, Any]:
         await self.ensure_starter_inventory(user, now)
         weapon = (
-            await self._db.execute(select(WeaponCatalog).where(WeaponCatalog.weapon_id == weapon_id))
+            await self._db.execute(select(WeaponCatalog)
+                .where(WeaponCatalog.weapon_id == weapon_id))
         ).scalar_one_or_none()
         if weapon is None or not weapon.is_available:
-            raise ApiError(404, ErrorCode.NOT_FOUND, "Weapon Not Found", f"Unknown weapon '{weapon_id}'.")
+            raise ApiError(
+                404,
+                ErrorCode.NOT_FOUND,
+                "Weapon Not Found",
+                f"Unknown weapon '{weapon_id}'.",
+            )
 
         owned = await self._get_inventory_set(user.id)
         if ("weapon", weapon_id) in owned:
@@ -110,7 +120,12 @@ class EconomyService:
                 acquired_at=now,
             )
         )
-        return {"weapon_id": weapon_id, "already_owned": False, "source": source, "coins": user.coins}
+        return {
+            "weapon_id": weapon_id,
+            "already_owned": False,
+            "source": source,
+            "coins": user.coins,
+        }
 
     async def validate_and_save_loadout(
         self,
@@ -120,38 +135,72 @@ class EconomyService:
         tactical_item: str,
         skin_id: str,
         now: datetime,
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         if not (1 <= slot <= 3):
             raise ApiError(422, ErrorCode.VALIDATION_ERROR, "Invalid Slot", "Slot must be 1..3.")
         if tactical_item not in TACTICAL_CATALOG:
-            raise ApiError(422, ErrorCode.VALIDATION_ERROR, "Invalid Tactical", f"Unknown tactical '{tactical_item}'.")
+            raise ApiError(
+                422,
+                ErrorCode.VALIDATION_ERROR,
+                "Invalid Tactical",
+                f"Unknown tactical '{tactical_item}'.",
+            )
         if skin_id not in SKIN_CATALOG:
-            raise ApiError(422, ErrorCode.VALIDATION_ERROR, "Invalid Skin", f"Unknown skin '{skin_id}'.")
+            raise ApiError(
+                422,
+                ErrorCode.VALIDATION_ERROR,
+                "Invalid Skin",
+                f"Unknown skin '{skin_id}'.",
+            )
 
         await self.ensure_starter_inventory(user, now)
         owned = await self._get_inventory_set(user.id)
         prog = compute_progression(user.xp)
 
         weapon = (
-            await self._db.execute(select(WeaponCatalog).where(WeaponCatalog.weapon_id == weapon_id))
+            await self._db.execute(select(WeaponCatalog)
+                .where(WeaponCatalog.weapon_id == weapon_id))
         ).scalar_one_or_none()
         if weapon is None:
-            raise ApiError(422, ErrorCode.VALIDATION_ERROR, "Invalid Weapon", f"Unknown weapon '{weapon_id}'.")
+            raise ApiError(
+                422,
+                ErrorCode.VALIDATION_ERROR,
+                "Invalid Weapon",
+                f"Unknown weapon '{weapon_id}'.",
+            )
 
         # Level-unlocked weapons auto-qualify or must be in inventory
         if ("weapon", weapon_id) not in owned and prog.level < weapon.unlock_level:
-            raise ApiError(403, ErrorCode.FORBIDDEN, "Weapon Locked", f"Weapon '{weapon_id}' is not owned.")
+            raise ApiError(
+                403,
+                ErrorCode.FORBIDDEN,
+                "Weapon Locked",
+                f"Weapon '{weapon_id}' is not owned.",
+            )
 
         tac_spec = TACTICAL_CATALOG[tactical_item]
         if ("tactical", tactical_item) not in owned and prog.level < tac_spec.unlock_level:
-            raise ApiError(403, ErrorCode.FORBIDDEN, "Tactical Locked", f"Tactical '{tactical_item}' is not owned.")
+            raise ApiError(
+                403,
+                ErrorCode.FORBIDDEN,
+                "Tactical Locked",
+                f"Tactical '{tactical_item}' is not owned.",
+            )
 
         if ("skin", skin_id) not in owned:
-            raise ApiError(403, ErrorCode.FORBIDDEN, "Skin Locked", f"Skin '{skin_id}' is not owned.")
+            raise ApiError(
+                403,
+                ErrorCode.FORBIDDEN,
+                "Skin Locked",
+                f"Skin '{skin_id}' is not owned.",
+            )
 
         row = (
             await self._db.execute(
-                select(UserLoadout).where(UserLoadout.user_id == user.id, UserLoadout.slot_index == slot)
+                select(UserLoadout).where(
+                    UserLoadout.user_id == user.id,
+                    UserLoadout.slot_index == slot,
+                )
             )
         ).scalar_one_or_none()
         if row is None:
@@ -182,10 +231,10 @@ class EconomyService:
         source_type: str,
         source_id: str,
         reward_type: str,
-        payload: Dict[str, Any],
+        payload: dict[str, Any],
         now: datetime,
         auto_claim: bool = False,
-    ) -> Optional[PlayerReward]:
+    ) -> PlayerReward | None:
         existing = (
             await self._db.execute(
                 select(PlayerReward).where(
@@ -212,10 +261,11 @@ class EconomyService:
         self._db.add(rw)
         return rw
 
-    async def list_rewards(self, user_id: uuid.UUID) -> List[Dict[str, Any]]:
+    async def list_rewards(self, user_id: uuid.UUID) -> list[dict[str, Any]]:
         rows = (
             await self._db.execute(
-                select(PlayerReward).where(PlayerReward.user_id == user_id).order_by(PlayerReward.created_at.desc())
+                select(PlayerReward)
+                    .where(PlayerReward.user_id == user_id).order_by(PlayerReward.created_at.desc())
             )
         ).scalars().all()
         return [
@@ -232,7 +282,7 @@ class EconomyService:
             for r in rows
         ]
 
-    async def claim_reward(self, user: User, reward_id: uuid.UUID, now: datetime) -> Dict[str, Any]:
+    async def claim_reward(self, user: User, reward_id: uuid.UUID, now: datetime) -> dict[str, Any]:
         rw = (
             await self._db.execute(
                 select(PlayerReward)
@@ -243,19 +293,35 @@ class EconomyService:
         if rw is None:
             raise ApiError(404, ErrorCode.NOT_FOUND, "Reward Not Found", "Unknown reward_id.")
         if rw.status == "claimed":
-            return {"reward_id": str(rw.id), "already_claimed": True, "coins": user.coins, "xp": user.xp}
+            return {
+                "reward_id": str(rw.id),
+                "already_claimed": True,
+                "coins": user.coins,
+                "xp": user.xp,
+            }
 
         payload = json.loads(rw.reward_payload_json or "{}")
         user.xp += max(0, int(payload.get("xp", 0)))
         user.coins += max(0, int(payload.get("coins", 0)))
         rw.status = "claimed"
         rw.claimed_at = now
-        return {"reward_id": str(rw.id), "already_claimed": False, "coins": user.coins, "xp": user.xp}
+        return {
+            "reward_id": str(rw.id),
+            "already_claimed": False,
+            "coins": user.coins,
+            "xp": user.xp,
+        }
 
-    async def process_level_ups(self, user: User, old_xp: int, new_xp: int, now: datetime) -> List[int]:
+    async def process_level_ups(
+        self,
+        user: User,
+        old_xp: int,
+        new_xp: int,
+        now: datetime,
+    ) -> list[int]:
         old_lvl = compute_progression(old_xp).level
         new_lvl = compute_progression(new_xp).level
-        unlocked_levels: List[int] = []
+        unlocked_levels: list[int] = []
         if new_lvl <= old_lvl:
             return unlocked_levels
 

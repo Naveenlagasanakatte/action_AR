@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from typing import Iterable, List, Tuple
+from typing import Iterable
 
 MAX_LEVEL = 50
 
@@ -43,5 +43,5 @@ def compute_progression(xp: int) -> ProgressionInfo:
     )
 
 
-def derive_unlocked_weapons(level: int, catalog: Iterable[Tuple[str, int]]) -> List[str]:
+def derive_unlocked_weapons(level: int, catalog: Iterable[tuple[str, int]]) -> list[str]:
     return [wid for wid, unlock_lvl in catalog if unlock_lvl <= level]

@@ -1,13 +1,12 @@
 import uuid
 from datetime import datetime
-from typing import Any, Dict, List
+from typing import Any
 
 from sqlalchemy import desc, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import LeaderboardScore, User
 from app.domain.leaderboard import daily_period_key, weekly_period_key
-
 
 class LeaderboardService:
     GLOBAL_KEY = "lb:global"
@@ -30,10 +29,16 @@ class LeaderboardService:
 
         # Durable Postgres source of truth
         row = (
-            await self._db.execute(select(LeaderboardScore).where(LeaderboardScore.user_id == user_id))
+            await self._db.execute(select(LeaderboardScore)
+                .where(LeaderboardScore.user_id == user_id))
         ).scalar_one_or_none()
         if row is None:
-            row = LeaderboardScore(user_id=user_id, global_score=points, matches_played=1, updated_at=now)
+            row = LeaderboardScore(
+                user_id=user_id,
+                global_score=points,
+                matches_played=1,
+                updated_at=now,
+            )
             self._db.add(row)
         else:
             row.global_score += points
@@ -68,12 +73,12 @@ class LeaderboardService:
         now: datetime,
         limit: int = 20,
         offset: int = 0,
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         limit = max(1, min(100, limit))
         offset = max(0, offset)
         key = self._key_for_board(board_type, now)
 
-        entries: List[Dict[str, Any]] = []
+        entries: list[dict[str, Any]] = []
         source = "redis"
 
         if self._redis is not None:
@@ -89,9 +94,9 @@ class LeaderboardService:
 
         return {"board": board_type, "period_key": key, "source": source, "entries": entries}
 
-    async def get_player_ranks(self, user_id: uuid.UUID, now: datetime) -> Dict[str, Any]:
+    async def get_player_ranks(self, user_id: uuid.UUID, now: datetime) -> dict[str, Any]:
         uid_str = str(user_id)
-        result: Dict[str, Any] = {"user_id": uid_str, "global": None, "daily": None, "weekly": None}
+        result: dict[str, Any] = {"user_id": uid_str, "global": None, "daily": None, "weekly": None}
 
         if self._redis is not None:
             try:
@@ -109,7 +114,8 @@ class LeaderboardService:
                 pass
 
         row = (
-            await self._db.execute(select(LeaderboardScore).where(LeaderboardScore.user_id == user_id))
+            await self._db.execute(select(LeaderboardScore)
+                .where(LeaderboardScore.user_id == user_id))
         ).scalar_one_or_none()
         if row is not None:
             result["global"] = {"rank": 1, "score": int(row.global_score)}
@@ -133,7 +139,7 @@ class LeaderboardService:
             return weekly_period_key(now)
         return self.GLOBAL_KEY
 
-    async def _hydrate_entries(self, raw_pairs: list, offset: int) -> List[Dict[str, Any]]:
+    async def _hydrate_entries(self, raw_pairs: list, offset: int) -> list[dict[str, Any]]:
         if not raw_pairs:
             return []
         uuids = []
@@ -145,10 +151,11 @@ class LeaderboardService:
                 continue
         users = {}
         if uuids:
-            u_rows = (await self._db.execute(select(User).where(User.id.in_(uuids)))).scalars().all()
+            u_rows = (await self._db.execute(select(User)
+                .where(User.id.in_(uuids)))).scalars().all()
             users = {str(u.id): u.display_name for u in u_rows}
 
-        out: List[Dict[str, Any]] = []
+        out: list[dict[str, Any]] = []
         for idx, (member, score) in enumerate(raw_pairs):
             m_str = member.decode() if isinstance(member, bytes) else str(member)
             out.append(
@@ -161,7 +168,7 @@ class LeaderboardService:
             )
         return out
 
-    async def _fallback_pg_global(self, limit: int, offset: int) -> List[Dict[str, Any]]:
+    async def _fallback_pg_global(self, limit: int, offset: int) -> list[dict[str, Any]]:
         rows = (
             await self._db.execute(
                 select(LeaderboardScore, User.display_name)

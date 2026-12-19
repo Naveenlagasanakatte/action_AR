@@ -1,9 +1,17 @@
-from typing import Literal
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.deps import Clock, get_auth_service, get_client_ip, get_clock, get_current_user, get_rate_limiter, get_settings_dep
+from app.deps import (
+    Clock,
+    get_auth_service,
+    get_client_ip,
+    get_clock,
+    get_current_user,
+    get_rate_limiter,
+    get_settings_dep,
+)
 from app.errors import ApiError, ErrorCode
 from app.services.auth_service import AuthService
 from app.services.rate_limiter import RateLimiter
@@ -34,22 +42,36 @@ async def auth_guest(
     body: GuestAuthRequest,
     request: Request,
     response: Response,
-    svc: AuthService = Depends(get_auth_service),
-    limiter: RateLimiter = Depends(get_rate_limiter),
-    clock: Clock = Depends(get_clock),
-    settings=Depends(get_settings_dep),
+    svc: Annotated[AuthService, Depends(get_auth_service)],
+    limiter: Annotated[RateLimiter, Depends(get_rate_limiter)],
+    clock: Annotated[Clock, Depends(get_clock)],
+    settings: Annotated[Any, Depends(get_settings_dep)],
 ) -> dict:
     ip = get_client_ip(request)
-    rl = await limiter.check(f"guest:ip:{ip}", settings.rate_limit_guest_per_min, 60, fail_closed=True)
+    rl = await limiter.check(
+        f"guest:ip:{ip}",
+        settings.rate_limit_guest_per_min,
+        60,
+        fail_closed=True,
+    )
     if not rl.allowed:
         raise ApiError(
             429, ErrorCode.RATE_LIMITED, "Rate Limited", "Too many guest registrations.",
-            headers={"Retry-After": str(rl.retry_after_s), "RateLimit-Limit": str(rl.limit), "RateLimit-Remaining": "0"},
+            headers={
+                "Retry-After": str(rl.retry_after_s),
+                "RateLimit-Limit": str(rl.limit),
+                "RateLimit-Remaining": "0",
+            },
         )
     response.headers["RateLimit-Limit"] = str(rl.limit)
     response.headers["RateLimit-Remaining"] = str(rl.remaining)
     try:
-        return await svc.guest_login(body.platform, body.display_name, request.headers.get("User-Agent"), clock.now())
+        return await svc.guest_login(
+            body.platform,
+            body.display_name,
+            request.headers.get("User-Agent"),
+            clock.now(),
+        )
     except ValueError as exc:
         raise ApiError(422, ErrorCode.VALIDATION_ERROR, "Invalid Display Name", str(exc)) from exc
 
@@ -58,8 +80,8 @@ async def auth_guest(
 async def auth_refresh(
     body: RefreshRequest,
     request: Request,
-    svc: AuthService = Depends(get_auth_service),
-    clock: Clock = Depends(get_clock),
+    svc: Annotated[AuthService, Depends(get_auth_service)],
+    clock: Annotated[Clock, Depends(get_clock)],
 ) -> dict:
     return await svc.refresh(body.refresh_token, request.headers.get("User-Agent"), clock.now())
 
@@ -67,8 +89,8 @@ async def auth_refresh(
 @router.post("/logout", summary="Revoke refresh token family")
 async def auth_logout(
     body: RefreshRequest,
-    svc: AuthService = Depends(get_auth_service),
-    clock: Clock = Depends(get_clock),
+    svc: Annotated[AuthService, Depends(get_auth_service)],
+    clock: Annotated[Clock, Depends(get_clock)],
 ) -> dict:
     await svc.logout(body.refresh_token, clock.now())
     return {"logged_out": True}
@@ -77,9 +99,9 @@ async def auth_logout(
 @router.post("/link", summary="Link an external identity to current guest account")
 async def auth_link(
     body: ProviderAuthRequest,
-    user=Depends(get_current_user),
-    svc: AuthService = Depends(get_auth_service),
-    clock: Clock = Depends(get_clock),
+    user: Annotated[Any, Depends(get_current_user)],
+    svc: Annotated[AuthService, Depends(get_auth_service)],
+    clock: Annotated[Clock, Depends(get_clock)],
 ) -> dict:
     return await svc.link_identity(user.id, body.provider, body.credential, clock.now())
 
@@ -88,7 +110,12 @@ async def auth_link(
 async def auth_login(
     body: ProviderAuthRequest,
     request: Request,
-    svc: AuthService = Depends(get_auth_service),
-    clock: Clock = Depends(get_clock),
+    svc: Annotated[AuthService, Depends(get_auth_service)],
+    clock: Annotated[Clock, Depends(get_clock)],
 ) -> dict:
-    return await svc.login_identity(body.provider, body.credential, request.headers.get("User-Agent"), clock.now())
+    return await svc.login_identity(
+        body.provider,
+        body.credential,
+        request.headers.get("User-Agent"),
+        clock.now(),
+    )

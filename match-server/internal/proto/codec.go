@@ -43,9 +43,9 @@ var (
 	ErrTooLarge       = errors.New("packet exceeds 1200 bytes")
 	ErrBadMagic       = errors.New("bad magic")
 	ErrBadVersion     = errors.New("bad version")
-	ErrUnknownType    = errors.New("unknown message type")
-	ErrMalformed      = errors.New("malformed payload")
-	ErrTrailingBytes  = errors.New("trailing bytes")
+	ErrUnknownType   = errors.New("unknown message type")
+	ErrMalformed     = errors.New("malformed payload")
+	ErrTrailingBytes = errors.New("trailing bytes")
 )
 
 type Header struct {

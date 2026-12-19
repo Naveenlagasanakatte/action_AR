@@ -2,7 +2,7 @@ import hashlib
 import hmac
 import uuid
 from datetime import datetime
-from typing import Any, Dict, List
+from typing import Any
 
 from app.config import Settings
 from app.db.models import User
@@ -16,9 +16,14 @@ from app.repositories.room_repo import RedisRoomRepository
 from app.services.economy_service import EconomyService
 from app.services.leaderboard_service import LeaderboardService
 
-
 class MatchService:
-    def __init__(self, repo: MatchRepository, room_repo: RedisRoomRepository | None, settings: Settings, redis_client: Any = None) -> None:
+    def __init__(
+        self,
+        repo: MatchRepository,
+        room_repo: RedisRoomRepository | None,
+        settings: Settings,
+        redis_client: Any = None,
+    ) -> None:
         self._repo = repo
         self._rooms = room_repo
         self._settings = settings
@@ -26,7 +31,7 @@ class MatchService:
 
     @staticmethod
     def verify_hmac_signature(
-        service_keys: Dict[str, str],
+        service_keys: dict[str, str],
         service_id: str | None,
         timestamp_str: str | None,
         signature: str | None,
@@ -35,31 +40,63 @@ class MatchService:
         max_skew_s: int = 60,
     ) -> None:
         if not service_id or not timestamp_str or not signature:
-            raise ApiError(401, ErrorCode.UNAUTHORIZED, "Missing HMAC Headers", "Internal auth headers required.")
+            raise ApiError(
+                401,
+                ErrorCode.UNAUTHORIZED,
+                "Missing HMAC Headers",
+                "Internal auth headers required.",
+            )
         secret = service_keys.get(service_id)
         if not secret:
             raise ApiError(401, ErrorCode.UNAUTHORIZED, "Unknown Service", "Invalid X-Service-Id.")
         try:
             ts = int(timestamp_str)
         except ValueError as exc:
-            raise ApiError(401, ErrorCode.UNAUTHORIZED, "Invalid Timestamp", "Bad X-Timestamp.") from exc
+            raise ApiError(
+                401,
+                ErrorCode.UNAUTHORIZED,
+                "Invalid Timestamp",
+                "Bad X-Timestamp.",
+            ) from exc
 
         if abs(now_ts - ts) > max_skew_s:
-            raise ApiError(401, ErrorCode.UNAUTHORIZED, "Stale Timestamp", "HMAC timestamp outside allowed skew.")
+            raise ApiError(
+                401,
+                ErrorCode.UNAUTHORIZED,
+                "Stale Timestamp",
+                "HMAC timestamp outside allowed skew.",
+            )
 
         msg = timestamp_str.encode("utf-8") + b"." + raw_body
         expected = hmac.new(secret.encode("utf-8"), msg, hashlib.sha256).hexdigest()
         if not hmac.compare_digest(expected, signature):
-            raise ApiError(401, ErrorCode.UNAUTHORIZED, "Bad Signature", "HMAC signature verification failed.")
+            raise ApiError(
+                401,
+                ErrorCode.UNAUTHORIZED,
+                "Bad Signature",
+                "HMAC signature verification failed.",
+            )
 
     async def record_solo_complete(
         self, user_id: uuid.UUID, wave_reached: int, kills: int, shots_fired: int,
         shots_hit: int, duration_s: int, now: datetime
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         try:
-            xp = compute_solo_xp(wave_reached, kills, shots_fired, shots_hit, duration_s, self._settings.solo_match_xp_cap)
+            xp = compute_solo_xp(
+                wave_reached,
+                kills,
+                shots_fired,
+                shots_hit,
+                duration_s,
+                self._settings.solo_match_xp_cap,
+            )
         except ValueError as exc:
-            raise ApiError(422, ErrorCode.VALIDATION_ERROR, "Implausible Solo Result", str(exc)) from exc
+            raise ApiError(
+                422,
+                ErrorCode.VALIDATION_ERROR,
+                "Implausible Solo Result",
+                str(exc),
+            ) from exc
 
         match_id = uuid.uuid4()
         await self._repo.create_match_with_roster(match_id, "solo", None, now, [(user_id, "none")])
@@ -74,8 +111,8 @@ class MatchService:
 
     async def record_internal_match_result(
         self, match_id: uuid.UUID, started_at: datetime, ended_at: datetime,
-        winner_team: str | None, players: List[Dict[str, Any]]
-    ) -> Dict[str, Any]:
+        winner_team: str | None, players: list[dict[str, Any]]
+    ) -> dict[str, Any]:
         match = await self._repo.get_match_for_update(match_id)
         if match is None:
             raise ApiError(404, ErrorCode.NOT_FOUND, "Match Not Found", "Unknown match_id.")
@@ -91,7 +128,7 @@ class MatchService:
 
         roster_map = {str(s.user_id): s for s in existing_stats}
         duration_s = max(0, int((ended_at - started_at).total_seconds()))
-        grants: Dict[str, int] = {}
+        grants: dict[str, int] = {}
 
         mvp_candidates = [
             MvpCandidate(
@@ -113,9 +150,19 @@ class MatchService:
         for p in players:
             uid = str(p["user_id"])
             if uid not in roster_map:
-                raise ApiError(422, ErrorCode.VALIDATION_ERROR, "Unknown Roster Player", f"Player {uid} not in match roster.")
+                raise ApiError(
+                    422,
+                    ErrorCode.VALIDATION_ERROR,
+                    "Unknown Roster Player",
+                    f"Player {uid} not in match roster.",
+                )
             if p["shots_hit"] > p["shots_fired"]:
-                raise ApiError(422, ErrorCode.VALIDATION_ERROR, "Invalid Stats", "shots_hit > shots_fired.")
+                raise ApiError(
+                    422,
+                    ErrorCode.VALIDATION_ERROR,
+                    "Invalid Stats",
+                    "shots_hit > shots_fired.",
+                )
 
             stat = roster_map[uid]
             won = winner_team is not None and p["team_id"] == winner_team
@@ -135,7 +182,10 @@ class MatchService:
             grants[uid] = xp
 
             uid_obj = uuid.UUID(uid)
-            user_obj = await self._repo._db.get(User, uid_obj) if hasattr(self._repo, "_db") else None
+            user_obj = await self._repo._db.get(
+                User,
+                uid_obj,
+            ) if hasattr(self._repo, "_db") else None
             if user_obj is not None:
                 old_xp = user_obj.xp
                 user_obj.xp += xp
@@ -148,7 +198,13 @@ class MatchService:
             else:
                 await self._repo.add_user_xp(uid_obj, xp)
 
-            pts = compute_leaderboard_points(p["kills"], won, p["shots_fired"], p["shots_hit"], p["flagged"])
+            pts = compute_leaderboard_points(
+                p["kills"],
+                won,
+                p["shots_fired"],
+                p["shots_hit"],
+                p["flagged"],
+            )
             await lb.record_match_score(match_id, uid_obj, pts, ended_at)
 
         match.winner_team = winner_team
@@ -159,4 +215,9 @@ class MatchService:
         if self._rooms is not None and match.room_code:
             await self._rooms.close_room(match.room_code)
 
-        return {"match_id": str(match_id), "idempotent_replay": False, "mvp_user_id": mvp_user_id, "grants": grants}
+        return {
+            "match_id": str(match_id),
+            "idempotent_replay": False,
+            "mvp_user_id": mvp_user_id,
+            "grants": grants,
+        }

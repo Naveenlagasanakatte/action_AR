@@ -4,9 +4,9 @@ import "math"
 
 // Estimator tracks RTT and client-to-server clock offset using the minimum-RTT sample of the last 10.
 type Estimator struct {
-	samples   [10]sample
-	count     int
-	head      int
+	samples       [10]sample
+	count         int
+	head          int
 	SmoothedRTTMs float64
 }
 

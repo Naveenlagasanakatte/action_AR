@@ -1,6 +1,6 @@
 import json
 import time
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 # Lua scripts registered once per Redis client via register_script()
 LUA_CREATE_ROOM = """
@@ -100,7 +100,12 @@ if mode == 'teams' then
     if blue <= red then team = 'blue' else team = 'red' end
 end
 
-local player_obj = cjson.encode({display_name=display_name, team=team, ready=false, joined_at=joined_at})
+local player_obj = cjson.encode({
+    display_name=display_name,
+    team=team,
+    ready=false,
+    joined_at=joined_at,
+})
 redis.call('HSET', players_key, user_id, player_obj)
 redis.call('SET', user_room_key, code, 'EX', ttl)
 redis.call('EXPIRE', room_key, ttl)
@@ -233,20 +238,34 @@ class RedisRoomRepository:
 
     async def create_room(
         self, code: str, user_id: str, display_name: str, mode: str, capacity: int,
-        match_server: Dict[str, Any], ttl: int
-    ) -> Tuple[str, Optional[str]]:
+        match_server: dict[str, Any], ttl: int
+    ) -> tuple[str, str | None]:
         now = time.time()
         team = "blue" if mode == "teams" else "none"
-        p_json = json.dumps({"display_name": display_name, "team": team, "ready": False, "joined_at": now})
+        p_json = json.dumps({
+            "display_name": display_name,
+            "team": team,
+            "ready": False,
+            "joined_at": now,
+        })
         res = await self._s_create(
             keys=[f"room:{code}", f"room:{code}:players", f"user_room:{user_id}"],
-            args=[code, user_id, mode, str(capacity), str(now), json.dumps(match_server), p_json, str(ttl)],
+            args=[
+                code, user_id, mode, str(capacity), str(now),
+                json.dumps(match_server), p_json, str(ttl),
+            ],
         )
         status = res[0].decode() if isinstance(res[0], bytes) else res[0]
         extra = (res[1].decode() if isinstance(res[1], bytes) else res[1]) if len(res) > 1 else None
         return status, extra
 
-    async def join_room(self, code: str, user_id: str, display_name: str, ttl: int) -> Tuple[str, Optional[str]]:
+    async def join_room(
+        self,
+        code: str,
+        user_id: str,
+        display_name: str,
+        ttl: int,
+    ) -> tuple[str, str | None]:
         now = time.time()
         meta = await self._r.hgetall(f"room:{code}")
         created_at = float(meta.get(b"created_at", now)) if meta else now
@@ -283,13 +302,16 @@ class RedisRoomRepository:
     async def close_room(self, code: str) -> None:
         await self._s_close(keys=[f"room:{code}", f"room:{code}:players"], args=[])
 
-    async def get_room(self, code: str) -> Optional[Dict[str, Any]]:
+    async def get_room(self, code: str) -> dict[str, Any] | None:
         raw_meta = await self._r.hgetall(f"room:{code}")
         if not raw_meta:
             return None
-        meta = {(k.decode() if isinstance(k, bytes) else k): (v.decode() if isinstance(v, bytes) else v) for k, v in raw_meta.items()}
+        meta = {(k.decode() if isinstance(k, bytes) else k): (v.decode() if isinstance(
+            v,
+            bytes,
+        ) else v) for k, v in raw_meta.items()}
         raw_players = await self._r.hgetall(f"room:{code}:players")
-        players: Dict[str, Dict[str, Any]] = {}
+        players: dict[str, dict[str, Any]] = {}
         for uid, pj in raw_players.items():
             u = uid.decode() if isinstance(uid, bytes) else uid
             p = pj.decode() if isinstance(pj, bytes) else pj

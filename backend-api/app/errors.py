@@ -1,10 +1,9 @@
 from enum import Enum
-from typing import Any, Dict
+from typing import Any
 
 from fastapi import Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-
 
 class ErrorCode(str, Enum):
     VALIDATION_ERROR = "validation_error"
@@ -35,8 +34,8 @@ class ApiError(Exception):
         code: ErrorCode,
         title: str,
         detail: str,
-        headers: Dict[str, str] | None = None,
-        extra: Dict[str, Any] | None = None,
+        headers: dict[str, str] | None = None,
+        extra: dict[str, Any] | None = None,
     ) -> None:
         self.status_code = status_code
         self.code = code
@@ -52,11 +51,11 @@ def problem_response(
     code: ErrorCode,
     title: str,
     detail: str,
-    headers: Dict[str, str] | None = None,
-    extra: Dict[str, Any] | None = None,
+    headers: dict[str, str] | None = None,
+    extra: dict[str, Any] | None = None,
 ) -> JSONResponse:
     req_id = getattr(request.state, "request_id", "")
-    body: Dict[str, Any] = {
+    body: dict[str, Any] = {
         "type": f"https://lightwars.example.com/errors/{code.value}",
         "title": title,
         "status": status_code,
@@ -75,7 +74,15 @@ def problem_response(
 
 
 async def api_error_handler(request: Request, exc: ApiError) -> JSONResponse:
-    return problem_response(request, exc.status_code, exc.code, exc.title, exc.detail, exc.headers, exc.extra)
+    return problem_response(
+        request,
+        exc.status_code,
+        exc.code,
+        exc.title,
+        exc.detail,
+        exc.headers,
+        exc.extra,
+    )
 
 
 async def validation_error_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
@@ -85,5 +92,10 @@ async def validation_error_handler(request: Request, exc: RequestValidationError
         ErrorCode.VALIDATION_ERROR,
         "Validation Error",
         "Request payload or parameters failed validation.",
-        extra={"errors": [{"loc": e["loc"], "msg": e["msg"], "type": e["type"]} for e in exc.errors()]},
+        extra={
+            "errors": [
+                {"loc": e["loc"], "msg": e["msg"], "type": e["type"]}
+                for e in exc.errors()
+            ],
+        },
     )
