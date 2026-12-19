@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.models import LeaderboardScore, User
 from app.domain.leaderboard import daily_period_key, weekly_period_key
 
+
 class LeaderboardService:
     GLOBAL_KEY = "lb:global"
     DAILY_TTL_S = 48 * 3600

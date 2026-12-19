@@ -1,13 +1,14 @@
+import base64
 import hashlib
 import secrets
 import uuid
 from datetime import datetime, timedelta
 from typing import Any
 
-import base64
 import jwt
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ed25519
+
 
 def generate_refresh_token() -> str:
     return secrets.token_urlsafe(32)  # >= 256 bits

@@ -7,12 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import PlayerInventory, PlayerReward, User, UserLoadout, WeaponCatalog
-from app.domain.economy import (
-    SKIN_CATALOG,
-    TACTICAL_CATALOG,
-    WEAPON_METADATA,
-    level_up_coin_bonus,
-)
+from app.domain.economy import SKIN_CATALOG, TACTICAL_CATALOG, WEAPON_METADATA, level_up_coin_bonus
 from app.domain.progression import compute_progression
 from app.errors import ApiError, ErrorCode
 

@@ -39,10 +39,10 @@ const (
 )
 
 var (
-	ErrTooShort       = errors.New("packet too short")
-	ErrTooLarge       = errors.New("packet exceeds 1200 bytes")
-	ErrBadMagic       = errors.New("bad magic")
-	ErrBadVersion     = errors.New("bad version")
+	ErrTooShort      = errors.New("packet too short")
+	ErrTooLarge      = errors.New("packet exceeds 1200 bytes")
+	ErrBadMagic      = errors.New("bad magic")
+	ErrBadVersion    = errors.New("bad version")
 	ErrUnknownType   = errors.New("unknown message type")
 	ErrMalformed     = errors.New("malformed payload")
 	ErrTrailingBytes = errors.New("trailing bytes")

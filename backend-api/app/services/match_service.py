@@ -16,6 +16,7 @@ from app.repositories.room_repo import RedisRoomRepository
 from app.services.economy_service import EconomyService
 from app.services.leaderboard_service import LeaderboardService
 
+
 class MatchService:
     def __init__(
         self,

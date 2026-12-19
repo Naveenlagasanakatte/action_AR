@@ -407,8 +407,8 @@ func (r *RoomState) HandleTacticalUse(slot uint8, msg proto.TacticalUse, nowMs i
 	p := r.findBySlot(slot)
 	if p == nil || r.Phase != PhasePlaying || !p.Alive || msg.TacticalIdx > 2 || msg.TacticalIdx != p.TacticalItem {
 		return append(events, OutEvent{
-			Kind:       proto.MsgTacticalEvent,
-			TargetSlot: slot,
+			Kind:          proto.MsgTacticalEvent,
+			TargetSlot:    slot,
 			TacticalEvent: proto.TacticalEvent{
 				CasterSlot:  slot,
 				TacticalIdx: msg.TacticalIdx,
@@ -418,8 +418,8 @@ func (r *RoomState) HandleTacticalUse(slot uint8, msg proto.TacticalUse, nowMs i
 	}
 	if p.TacticalCharges == 0 {
 		return append(events, OutEvent{
-			Kind:       proto.MsgTacticalEvent,
-			TargetSlot: slot,
+			Kind:          proto.MsgTacticalEvent,
+			TargetSlot:    slot,
 			TacticalEvent: proto.TacticalEvent{
 				CasterSlot:  slot,
 				TacticalIdx: msg.TacticalIdx,
@@ -430,8 +430,8 @@ func (r *RoomState) HandleTacticalUse(slot uint8, msg proto.TacticalUse, nowMs i
 	if nowMs < p.TacticalCooldownUntilMs {
 		rem := uint16(min(65535, int(p.TacticalCooldownUntilMs-nowMs)))
 		return append(events, OutEvent{
-			Kind:       proto.MsgTacticalEvent,
-			TargetSlot: slot,
+			Kind:          proto.MsgTacticalEvent,
+			TargetSlot:    slot,
 			TacticalEvent: proto.TacticalEvent{
 				CasterSlot:  slot,
 				TacticalIdx: msg.TacticalIdx,
@@ -460,8 +460,8 @@ func (r *RoomState) HandleTacticalUse(slot uint8, msg proto.TacticalUse, nowMs i
 	p.TacticalCooldownUntilMs = nowMs + int64(cooldownMs)
 
 	return append(events, OutEvent{
-		Kind:       proto.MsgTacticalEvent,
-		TargetSlot: slot,
+		Kind:          proto.MsgTacticalEvent,
+		TargetSlot:    slot,
 		TacticalEvent: proto.TacticalEvent{
 			CasterSlot:   slot,
 			TacticalIdx:  msg.TacticalIdx,

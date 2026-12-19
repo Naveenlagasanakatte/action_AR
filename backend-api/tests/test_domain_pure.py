@@ -15,6 +15,7 @@ from app.domain.progression import (
 from app.domain.scoring import compute_pvp_xp, compute_solo_xp
 from app.domain.tokens import AccessTokenService, MatchTicketService
 
+
 def test_room_codes_alphabet_normalization_and_100k_uniformity():
     for bad in ("0", "O", "1", "I", "L"):
         assert bad not in CODE_ALPHABET

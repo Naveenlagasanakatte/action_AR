@@ -5,6 +5,7 @@ from fastapi import Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
+
 class ErrorCode(str, Enum):
     VALIDATION_ERROR = "validation_error"
     UNAUTHORIZED = "unauthorized"

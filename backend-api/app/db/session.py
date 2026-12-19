@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import (
 
 from app.config import Settings
 
+
 def create_engine_and_sessionmaker(
     settings: Settings,
 ) -> tuple[AsyncEngine, async_sessionmaker[AsyncSession]]:

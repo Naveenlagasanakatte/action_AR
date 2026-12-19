@@ -4,6 +4,7 @@ from fastapi.testclient import TestClient
 from app.deps import get_db_session
 from app.main import create_app
 
+
 def test_prometheus_metrics_endpoint_records_requests():
     app = create_app(init_infra=False)
     client = TestClient(app)

@@ -6,6 +6,7 @@ from app.config import get_settings
 from app.db.session import create_engine_and_sessionmaker
 from app.repositories.auth_repo import AuthRepository
 
+
 async def run() -> None:
     cfg = get_settings()
     engine, maker = create_engine_and_sessionmaker(cfg)

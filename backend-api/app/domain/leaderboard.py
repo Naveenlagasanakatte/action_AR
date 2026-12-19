@@ -1,5 +1,6 @@
 from datetime import UTC, datetime
 
+
 def compute_leaderboard_points(
     kills: int,
     won: bool,

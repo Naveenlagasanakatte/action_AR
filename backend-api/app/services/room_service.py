@@ -1,9 +1,8 @@
 import hashlib
+import io
 import uuid
 from datetime import datetime, timedelta
 from typing import Any, Protocol
-
-import io
 
 from app.config import Settings
 from app.domain.codes import generate_room_code, normalize_room_code
@@ -11,6 +10,7 @@ from app.domain.tokens import MatchTicketService
 from app.errors import ApiError, ErrorCode
 from app.repositories.match_repo import MatchRepository
 from app.repositories.room_repo import RedisRoomRepository
+
 
 class IMatchServerDirectory(Protocol):
     def select_server(self, match_id: str) -> dict[str, Any]: ...

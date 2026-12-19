@@ -11,6 +11,7 @@ from app.db.models import PlayerEntitlement, PlayerInventory, PurchaseTransactio
 from app.domain.economy import IAP_PRODUCTS
 from app.errors import ApiError, ErrorCode
 
+
 @dataclass(frozen=True)
 class ReceiptVerificationResult:
     valid: bool

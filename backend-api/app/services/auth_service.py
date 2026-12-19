@@ -10,6 +10,7 @@ from app.domain.tokens import AccessTokenService, generate_refresh_token, hash_r
 from app.errors import ApiError, ErrorCode
 from app.repositories.auth_repo import AuthRepository
 
+
 class IAttestationVerifier(Protocol):
     async def verify(self, platform: str, token: str | None) -> bool: ...
 

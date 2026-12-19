@@ -1,7 +1,6 @@
 import re
-from typing import Protocol
-
 import unicodedata
+from typing import Protocol
 
 _ALLOWED_RE = re.compile(r"^[A-Za-z0-9 _-]+$")
 _FORBIDDEN_CHARS = re.compile(r"[\u200B-\u200D\uFEFF\u202A-\u202E\u2066-\u2069]")

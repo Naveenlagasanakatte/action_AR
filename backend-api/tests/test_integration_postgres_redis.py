@@ -3,6 +3,7 @@ import os
 
 import pytest
 
+
 @pytest.mark.integration
 def test_postgres_redis_integration_placeholder():
     if not os.getenv("RUN_INTEGRATION"):

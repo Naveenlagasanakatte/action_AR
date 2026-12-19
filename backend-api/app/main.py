@@ -40,6 +40,7 @@ from app.services.auth_service import (
 from app.services.rate_limiter import RateLimiter
 from app.services.room_service import StaticDirectory
 
+
 def _load_ticket_service(cfg: Settings) -> MatchTicketService:
     priv = None
     if cfg.ticket_private_key_path and pathlib.Path(cfg.ticket_private_key_path).exists():

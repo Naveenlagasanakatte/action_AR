@@ -11,6 +11,7 @@ from app.main import create_app
 from app.services.auth_service import AuthService, FakeIdentityVerifier
 from app.services.rate_limiter import RateLimitResult
 
+
 class FakeUser:
     def __init__(self, uid: uuid.UUID, name: str, provider: str = "guest"):
         self.id = uid

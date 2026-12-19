@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import AuthIdentity, RefreshToken, User
 
+
 class AuthRepository:
     def __init__(self, session: AsyncSession) -> None:
         self._db = session

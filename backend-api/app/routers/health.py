@@ -1,6 +1,6 @@
 import asyncio
 import time
-from typing import Awaitable, Callable
+from collections.abc import Awaitable, Callable
 
 from fastapi import APIRouter, Request, status
 from fastapi.responses import JSONResponse

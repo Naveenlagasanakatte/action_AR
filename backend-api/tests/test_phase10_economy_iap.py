@@ -9,6 +9,7 @@ from app.domain.progression import compute_progression, xp_for_level
 from app.main import create_app
 from app.services.iap_service import SandboxReceiptVerifier
 
+
 def test_progression_curve_and_level_ups():
     assert xp_for_level(1) == 0
     assert xp_for_level(2) == 100

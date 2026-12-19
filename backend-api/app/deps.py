@@ -1,8 +1,9 @@
-import uuid
-from datetime import UTC, datetime
-from typing import Annotated, AsyncGenerator
-
 import ipaddress
+import uuid
+from collections.abc import AsyncGenerator
+from datetime import UTC, datetime
+from typing import Annotated
+
 import jwt
 from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer

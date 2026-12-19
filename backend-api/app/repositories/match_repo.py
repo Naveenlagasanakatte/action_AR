@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import Match, MatchStat, User, UserLoadout, WeaponCatalog
 
+
 class MatchRepository:
     def __init__(self, session: AsyncSession) -> None:
         self._db = session
