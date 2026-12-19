@@ -1,0 +1,33 @@
+{
+  "title": "Light Wars AR — Production Overview",
+  "schemaVersion": 39,
+  "panels": [
+    {
+      "id": 1,
+      "title": "FastAPI Request Rate",
+      "type": "timeseries",
+      "targets": [{ "expr": "sum(rate(lightwars_http_requests_total[1m])) by (route)" }]
+    },
+    {
+      "id": 2,
+      "title": "FastAPI 5xx Errors",
+      "type": "stat",
+      "targets": [{ "expr": "sum(rate(lightwars_http_requests_total{status=~\"5..\"}[5m]))" }]
+    },
+    {
+      "id": 3,
+      "title": "Match Server Active Rooms & Sessions",
+      "type": "timeseries",
+      "targets": [
+        { "expr": "lightwars_active_rooms" },
+        { "expr": "lightwars_active_sessions" }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Match Server Skipped Ticks",
+      "type": "timeseries",
+      "targets": [{ "expr": "rate(lightwars_skipped_ticks_total[1m])" }]
+    }
+  ]
+}

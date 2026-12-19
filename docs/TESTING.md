@@ -11,5 +11,6 @@
 - `LightWars.UI.Tests`: `NavigationAndOnboardingTests`, `SettingsAndAccessibilityTests`, `SafetyGuardAndLocalizationTests` (see [PHASE_11.md](file:///d:/my%20code/mygame/docs/PHASE_11.md))
 
 ## Backend & Match Server
-- FastAPI (`/backend-api`): `pytest` (includes `test_phase10_economy_iap.py`)
-- Go Match Server (`/match-server`): `go test -race ./...`
+- FastAPI (`/backend-api`): `pytest` (includes `test_phase10_economy_iap.py`, `test_phase12_security_metrics.py`)
+- Go Match Server (`/match-server`): `go test -race ./...` and `go test -fuzz=FuzzDecodePacket ./internal/proto`
+- Repository & Release Audit: `python infra/tools/release_audit.py`

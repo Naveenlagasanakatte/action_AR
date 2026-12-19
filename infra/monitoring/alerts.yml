@@ -1,0 +1,42 @@
+groups:
+  - name: lightwars-critical
+    rules:
+      - alert: BackendApiDown
+        expr: up{job="lightwars-backend-api"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Light Wars FastAPI backend is unreachable"
+
+      - alert: HighApi5xxRate
+        expr: sum(rate(lightwars_http_requests_total{status=~"5.."}[5m])) / clamp_min(sum(rate(lightwars_http_requests_total[5m])), 1) > 0.05
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "FastAPI 5xx error rate exceeds 5%"
+
+      - alert: MatchServerDown
+        expr: up{job="lightwars-match-server"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Go UDP match-server is unreachable"
+
+      - alert: MatchServerTickOverruns
+        expr: rate(lightwars_skipped_ticks_total[1m]) > 1
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Go match-server skipping ticks (>1/s)"
+
+      - alert: MatchResultDeliveryFailures
+        expr: increase(lightwars_results_failed_total[5m]) > 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Match result POSTs to backend-api are failing"

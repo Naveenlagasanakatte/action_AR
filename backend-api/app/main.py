@@ -14,7 +14,7 @@ from app.deps import Clock
 from app.domain.tokens import AccessTokenService, MatchTicketService
 from app.errors import ApiError, ErrorCode, api_error_handler, problem_response, validation_error_handler
 from app.logging_config import configure_logging, request_id_ctx, user_id_ctx
-from app.routers import auth, config_routes, health, iap, leaderboards, matches, me, rooms, weapons
+from app.routers import auth, config_routes, health, iap, leaderboards, matches, me, metrics, rooms, weapons
 from app.services.auth_service import AppleIdentityVerifier, FakeIdentityVerifier, GooglePlayGamesIdentityVerifier
 from app.services.rate_limiter import RateLimiter
 from app.services.room_service import StaticDirectory
@@ -109,6 +109,7 @@ def create_app(settings: Settings | None = None, init_infra: bool = True) -> Fas
             route = request.scope.get("route")
             route_tpl = getattr(route, "path", request.url.path)
             latency_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+            metrics.record_http_request(request.method, route_tpl, response.status_code, latency_ms)
             logger.info(
                 f"{request.method} {route_tpl} -> {response.status_code}",
                 extra={"request_id": req_id, "route_template": route_tpl, "status": response.status_code, "latency_ms": latency_ms},
@@ -127,6 +128,7 @@ def create_app(settings: Settings | None = None, init_infra: bool = True) -> Fas
     app.include_router(matches.router)
     app.include_router(leaderboards.router)
     app.include_router(iap.router)
+    app.include_router(metrics.router)
     return app
 
 

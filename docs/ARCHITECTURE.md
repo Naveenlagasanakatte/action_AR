@@ -58,3 +58,7 @@ flowchart LR
 - `NavigationService` (`LightWars.Meta`) enforces `Splash -> Onboarding -> HomeHub -> ModeSelection -> SafetyGate -> Calibration -> InGameHud`.
 - `RuntimeSafetyGuard` (`LightWars.AR`) locks gameplay on tracking loss, low light, camera interruption, thermal critical, or app backgrounding.
 - See [UI_ARCHITECTURE.md](file:///d:/my%20code/mygame/docs/UI_ARCHITECTURE.md), [SAFETY_AND_PRIVACY.md](file:///d:/my%20code/mygame/docs/SAFETY_AND_PRIVACY.md), and [PHASE_11.md](file:///d:/my%20code/mygame/docs/PHASE_11.md).
+
+## 7. Phase 12 Observability, Security & Release Infrastructure
+- Prometheus `/metrics` endpoints on FastAPI (`:8000/metrics`) and Go match-server (`:8082/metrics`) scraped via [prometheus.yml](file:///d:/my%20code/mygame/infra/monitoring/prometheus.yml) with alerting in [alerts.yml](file:///d:/my%20code/mygame/infra/monitoring/alerts.yml).
+- Production/staging compose ([docker-compose.prod.yml](file:///d:/my%20code/mygame/infra/deploy/docker-compose.prod.yml)), backup/restore scripts, security CI ([security.yml](file:///d:/my%20code/mygame/.github/workflows/security.yml)), and [PHASE_12.md](file:///d:/my%20code/mygame/docs/PHASE_12.md).

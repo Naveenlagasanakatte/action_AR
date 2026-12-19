@@ -1,0 +1,69 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER required}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD required}
+      POSTGRES_DB: ${POSTGRES_DB:-lightwars}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB:-lightwars}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:?REDIS_PASSWORD required}", "--appendonly", "yes", "--maxmemory", "512mb", "--maxmemory-policy", "allkeys-lru"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend-api:
+    build:
+      context: ../..
+      dockerfile: backend-api/Dockerfile
+    restart: unless-stopped
+    environment:
+      ENV: ${ENV:-production}
+      POSTGRES_HOST: postgres
+      REDIS_HOST: redis
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET required}
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  match-server:
+    build:
+      context: ../../match-server
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      ENV: ${ENV:-production}
+      UDP_ADDR: ":7777"
+      ADMIN_ADDR: ":8082"
+      BACKEND_URL: "http://backend-api:8000"
+      SERVICE_KEY: ${SERVICE_KEY:?SERVICE_KEY required}
+      TICKET_JWKS_URL: "http://backend-api:8000/.well-known/jwks.json"
+    ports:
+      - "7777:7777/udp"
+      - "127.0.0.1:8082:8082"
+    depends_on:
+      backend-api:
+        condition: service_started
+
+volumes:
+  pgdata:
+  redisdata:
