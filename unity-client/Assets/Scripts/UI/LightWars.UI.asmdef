@@ -2,7 +2,8 @@
   "name": "LightWars.UI",
   "rootNamespace": "LightWars.UI",
   "references": [
-    "LightWars.Core"
+    "LightWars.Core",
+    "Unity.InputSystem"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],
@@ -14,4 +15,3 @@
   "versionDefines": [],
   "noEngineReferences": false
 }
-

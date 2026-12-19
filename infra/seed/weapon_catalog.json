@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "weapons": [
+    {
+      "weaponId": "pistol",
+      "displayName": "Pulse Pistol",
+      "damage": 20,
+      "fireRateMs": 250,
+      "magSize": 12,
+      "reloadMs": 1200,
+      "unlockLevel": 1
+    },
+    {
+      "weaponId": "smg",
+      "displayName": "Arc SMG",
+      "damage": 12,
+      "fireRateMs": 80,
+      "magSize": 30,
+      "reloadMs": 1800,
+      "unlockLevel": 2
+    },
+    {
+      "weaponId": "rocket",
+      "displayName": "Photon Launcher",
+      "damage": 100,
+      "fireRateMs": 1500,
+      "magSize": 1,
+      "reloadMs": 2500,
+      "unlockLevel": 5
+    }
+  ]
+}

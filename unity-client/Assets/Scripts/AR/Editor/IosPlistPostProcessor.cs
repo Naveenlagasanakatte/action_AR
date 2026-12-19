@@ -40,6 +40,19 @@ namespace LightWars.AR.Editor
             plist.ReadFromFile(plistPath);
             PatchPlistDocument(plist);
             plist.WriteToFile(plistPath);
+
+            // Weak-link CoreHaptics.framework so devices/OS versions without it still launch cleanly
+            string pbxPath = PBXProject.GetPBXProjectPath(report.summary.outputPath);
+            if (File.Exists(pbxPath))
+            {
+                var pbx = new PBXProject();
+                pbx.ReadFromFile(pbxPath);
+                string mainTarget = pbx.GetUnityMainTargetGuid();
+                string frameworkTarget = pbx.GetUnityFrameworkTargetGuid();
+                pbx.AddFrameworkToProject(mainTarget, "CoreHaptics.framework", true);
+                pbx.AddFrameworkToProject(frameworkTarget, "CoreHaptics.framework", true);
+                pbx.WriteToFile(pbxPath);
+            }
 #endif
         }
 
