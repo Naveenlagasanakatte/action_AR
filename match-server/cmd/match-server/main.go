@@ -90,9 +90,44 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	var roomsMu sync.Mutex
+	var (
+		roomsMu sync.Mutex
+		wg      sync.WaitGroup
+	)
 	rooms := make(map[string]*room.Runner)
 	startMs := time.Now().UnixMilli()
+
+	// Idle session reaper: removes expired sessions and marks players disconnected
+	// while retaining their roster entries for match-result consistency.
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		ticker := time.NewTicker(time.Second)
+		defer ticker.Stop()
+		idleTimeout := time.Duration(session.IdleTimeoutSec) * time.Second
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case now := <-ticker.C:
+				expired := sessions.ReapIdle(now, idleTimeout)
+				if len(expired) == 0 {
+					continue
+				}
+				nowMs := now.UnixMilli()
+				cutoffMs := now.Add(-idleTimeout).UnixMilli()
+				for _, s := range expired {
+					metrics.ActiveSess.Add(-1)
+					roomsMu.Lock()
+					runner := rooms[s.MatchID]
+					roomsMu.Unlock()
+					if runner != nil {
+						runner.MarkPlayerDisconnected(s.UserID, nowMs, cutoffMs)
+					}
+				}
+			}
+		}
+	}()
 
 	go func() {
 		<-ctx.Done()
@@ -162,26 +197,6 @@ func main() {
 				continue
 			}
 
-			roomsMu.Lock()
-			runner, exists := rooms[claims.Mid]
-			if !exists {
-				if len(rooms) >= cfg.MaxRooms {
-					roomsMu.Unlock()
-					continue
-				}
-				st := sim.NewRoomStateAt(claims.Mid, claims.Mode, claims.Players, cfg, now.UnixNano(), now.UnixMilli())
-				runner = room.NewRunner(st)
-				rooms[claims.Mid] = runner
-				metrics.ActiveRooms.Add(1)
-				go runner.Run(ctx, func(ended *sim.RoomState) {
-					metrics.ActiveRooms.Add(-1)
-					if ended.PlayStartMs > 0 {
-						_ = poster
-					}
-				})
-			}
-			roomsMu.Unlock()
-
 			var lo [3]uint8
 			loCount := 0
 			for _, wid := range claims.Lo {
@@ -194,8 +209,65 @@ func main() {
 				lo[0] = 0
 				loCount = 1
 			}
-			slot := runner.State.AddOrReconnectPlayer(claims.Subject, claims.Team, lo[:loCount], now.UnixMilli())
-			sess, ok := sessions.Create(claims.Subject, claims.Mid, slot, peerAddr, now)
+
+			// Authenticated reconnect: enforce NAT migration rate limit when address changes.
+			if oldSess, hasOld := sessions.GetByUser(claims.Subject); hasOld && oldSess.MatchID == claims.Mid && oldSess.AddrCopy() != peerAddr {
+				if !oldSess.CanMigrateNAT(peerAddr, now) {
+					rej := proto.AppendReject(outBuf[:0], proto.Header{}, 3)
+					_, _ = conn.WriteToUDPAddrPort(rej, peerAddr)
+					continue
+				}
+			}
+
+			var slot uint8
+			var joinErr error
+			for attempt := 0; attempt < 2; attempt++ {
+				roomsMu.Lock()
+				runner, exists := rooms[claims.Mid]
+				if !exists || runner.IsClosing() {
+					if !exists && len(rooms) >= cfg.MaxRooms {
+						roomsMu.Unlock()
+						joinErr = room.ErrRoomFull
+						break
+					}
+					mid := claims.Mid
+					st := sim.NewRoomStateAt(mid, claims.Mode, claims.Players, cfg, now.UnixNano(), now.UnixMilli())
+					newRunner := room.NewRunner(st)
+					runner = newRunner
+					rooms[mid] = newRunner
+					metrics.ActiveRooms.Add(1)
+					wg.Add(1)
+					go func() {
+						defer wg.Done()
+						newRunner.Run(ctx, func(ended *sim.RoomState) {
+							roomsMu.Lock()
+							if rooms[mid] == newRunner {
+								delete(rooms, mid)
+							}
+							roomsMu.Unlock()
+							metrics.ActiveRooms.Add(-1)
+							if ended.PlayStartMs > 0 {
+								_ = poster
+							}
+						})
+					}()
+				}
+				roomsMu.Unlock()
+
+				joinCtx, cancel := context.WithTimeout(ctx, 250*time.Millisecond)
+				slot, joinErr = runner.AddOrReconnectPlayer(joinCtx, claims.Subject, claims.Team, lo[:loCount], now.UnixMilli())
+				cancel()
+				if !errors.Is(joinErr, room.ErrRoomClosed) {
+					break
+				}
+			}
+			if joinErr != nil {
+				rej := proto.AppendReject(outBuf[:0], proto.Header{}, 4)
+				_, _ = conn.WriteToUDPAddrPort(rej, peerAddr)
+				continue
+			}
+
+			sess, replaced, ok := sessions.CreateReplacing(claims.Subject, claims.Mid, slot, peerAddr, now)
 			if !ok {
 				continue
 			}
@@ -206,7 +278,9 @@ func main() {
 			case "blue":
 				teamID = 2
 			}
-			metrics.ActiveSess.Add(1)
+			if !replaced {
+				metrics.ActiveSess.Add(1)
+			}
 			wel := proto.AppendWelcome(outBuf[:0], proto.Header{SessionID: sess.ID, Flags: proto.FlagReliable, Ack: h.Seq}, proto.Welcome{
 				SessionID:       sess.ID,
 				PlayerSlot:      slot,
@@ -217,22 +291,19 @@ func main() {
 			metrics.PacketsOut.Add(1)
 		default:
 			sess, ok := sessions.Get(h.SessionID)
-			if !ok || !sess.AllowPacket(now) {
+			if !ok || !sess.ValidatePeerAndAllow(peerAddr, now) {
 				continue
 			}
-			sess.LastSeen = now
 			if h.Type == proto.MsgShotClaim {
 				if sc, err := proto.DecodeShotClaim(payload); err == nil {
 					roomsMu.Lock()
 					runner := rooms[sess.MatchID]
 					roomsMu.Unlock()
 					if runner != nil {
-						select {
-						case runner.Inbox <- func(rs *sim.RoomState, nowMs int64) {
-							_, _ = rs.HandleShotClaim(sess.PlayerSlot, sc, nowMs, nowMs, nil)
-						}:
-						default:
-						}
+						slot := sess.PlayerSlot
+						runner.Enqueue(func(rs *sim.RoomState, nowMs int64) {
+							_, _ = rs.HandleShotClaim(slot, sc, nowMs, nowMs, nil)
+						})
 					}
 				}
 			}
@@ -242,4 +313,5 @@ func main() {
 	drainCtx, cancel := context.WithTimeout(context.Background(), cfg.DrainTimeout)
 	defer cancel()
 	_ = adminSrv.Shutdown(drainCtx)
+	wg.Wait()
 }

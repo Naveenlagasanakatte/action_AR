@@ -61,6 +61,7 @@ type PlayerState struct {
 	Team                    string
 	Connected               bool
 	DisconnectedAtMs        int64
+	LastJoinMs              int64
 	Loadout                 [3]uint8
 	LoadoutCount            int
 	EquippedWeapon          uint8
@@ -145,6 +146,8 @@ func (r *RoomState) AddOrReconnectPlayer(userID, team string, lo []uint8, nowMs 
 	for i := 0; i < r.PlayerCount; i++ {
 		if r.Players[i].UserID == userID {
 			r.Players[i].Connected = true
+			r.Players[i].DisconnectedAtMs = 0
+			r.Players[i].LastJoinMs = nowMs
 			return r.Players[i].Slot
 		}
 	}
@@ -158,6 +161,8 @@ func (r *RoomState) AddOrReconnectPlayer(userID, team string, lo []uint8, nowMs 
 	p.UserID = userID
 	p.Team = team
 	p.Connected = true
+	p.DisconnectedAtMs = 0
+	p.LastJoinMs = nowMs
 	p.HP = 100
 	p.Shield = 50
 	p.Alive = true
@@ -412,6 +417,26 @@ func (r *RoomState) finishMatch(nowMs int64) {
 	}
 	r.EndedAtMs = nowMs
 	r.transitionTo(PhaseEnded, nowMs)
+}
+
+// MarkPlayerDisconnected marks a player disconnected on idle timeout/leave
+// while retaining their roster entry for match-result consistency.
+// If cutoffMs > 0, players who reconnected strictly after cutoffMs are left connected.
+func (r *RoomState) MarkPlayerDisconnected(userID string, nowMs int64, cutoffMs int64) bool {
+	for i := 0; i < r.PlayerCount; i++ {
+		p := &r.Players[i]
+		if p.UserID == userID {
+			if cutoffMs > 0 && p.LastJoinMs > cutoffMs {
+				return false
+			}
+			p.Connected = false
+			if p.DisconnectedAtMs == 0 {
+				p.DisconnectedAtMs = nowMs
+			}
+			return true
+		}
+	}
+	return false
 }
 
 func (r *RoomState) findBySlot(slot uint8) *PlayerState {
