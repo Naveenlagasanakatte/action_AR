@@ -7,6 +7,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/lightwars/lightwars/match-server/internal/proto"
 	"github.com/lightwars/lightwars/match-server/internal/sim"
 )
 
@@ -14,7 +15,15 @@ const (
 	DefaultInboxCap         = 256
 	DefaultCriticalInboxCap = 64
 	MaxNormalDrainPerTick   = 256
+	MatchStateTargetHz      = 10
 )
+
+// EventSink receives authoritative per-tick events and optional 10 Hz MatchState snapshots.
+// Implementations must not block on network I/O.
+type EventSink func(matchID string, events []sim.OutEvent, matchState *proto.MatchState)
+
+// EventCommand mutates RoomState and appends any resulting OutEvents to the reusable slice.
+type EventCommand func(rs *sim.RoomState, nowMs int64, events []sim.OutEvent) []sim.OutEvent
 
 var (
 	ErrRoomClosed = errors.New("room closed")
@@ -34,8 +43,9 @@ type joinReply struct {
 type Runner struct {
 	matchID       string
 	state         *sim.RoomState
-	inbox         chan func(*sim.RoomState, int64)
+	inbox         chan EventCommand
 	criticalInbox chan func(*sim.RoomState, int64)
+	eventSink     EventSink
 	done          chan struct{}
 	closing       atomic.Bool
 
@@ -49,10 +59,15 @@ func NewRunner(state *sim.RoomState) *Runner {
 	return &Runner{
 		matchID:       state.MatchID,
 		state:         state,
-		inbox:         make(chan func(*sim.RoomState, int64), DefaultInboxCap),
+		inbox:         make(chan EventCommand, DefaultInboxCap),
 		criticalInbox: make(chan func(*sim.RoomState, int64), DefaultCriticalInboxCap),
 		done:          make(chan struct{}),
 	}
+}
+
+// SetEventSink configures the non-blocking outbound event sink before calling Run.
+func (r *Runner) SetEventSink(sink EventSink) {
+	r.eventSink = sink
 }
 
 func (r *Runner) MatchID() string       { return r.matchID }
@@ -62,6 +77,18 @@ func (r *Runner) IsClosing() bool       { return r.closing.Load() }
 // Enqueue submits a non-critical gameplay mutation without blocking the caller.
 // Returns false if the room is closing or the inbox is saturated.
 func (r *Runner) Enqueue(fn func(*sim.RoomState, int64)) bool {
+	if fn == nil {
+		return false
+	}
+	return r.EnqueueEvent(func(rs *sim.RoomState, nowMs int64, events []sim.OutEvent) []sim.OutEvent {
+		fn(rs, nowMs)
+		return events
+	})
+}
+
+// EnqueueEvent submits a gameplay command that may append OutEvents to the runner's
+// preallocated event slice. Non-blocking; returns false if closing or saturated.
+func (r *Runner) EnqueueEvent(fn EventCommand) bool {
 	if fn == nil || r.closing.Load() {
 		return false
 	}
@@ -157,9 +184,12 @@ func (r *Runner) Run(ctx context.Context, onEnded func(*sim.RoomState)) {
 		}
 	}()
 
-	interval := time.Second / time.Duration(max(20, r.state.Cfg.TickHz))
+	tickHz := max(20, r.state.Cfg.TickHz)
+	interval := time.Second / time.Duration(tickHz)
+	matchStateEvery := max(1, tickHz/MatchStateTargetHz)
+	var tickCount int64
 	nextDeadline := time.Now().Add(interval)
-	events := make([]sim.OutEvent, 0, 32)
+	events := make([]sim.OutEvent, 0, 64)
 	dtMs := interval.Milliseconds()
 
 	for {
@@ -187,6 +217,7 @@ func (r *Runner) Run(ctx context.Context, onEnded func(*sim.RoomState)) {
 
 		t0 := time.Now()
 		nowMs := t0.UnixMilli()
+		events = events[:0]
 
 		// Always drain critical lifecycle queue before gameplay queue.
 	drainCritical:
@@ -203,14 +234,24 @@ func (r *Runner) Run(ctx context.Context, onEnded func(*sim.RoomState)) {
 		for i := 0; i < MaxNormalDrainPerTick; i++ {
 			select {
 			case fn := <-r.inbox:
-				fn(r.state, nowMs)
+				events = fn(r.state, nowMs, events)
 			default:
 				i = MaxNormalDrainPerTick
 			}
 		}
 
-		events = r.state.StepTick(nowMs, dtMs, events[:0])
-		_ = events
+		events = r.state.StepTick(nowMs, dtMs, events)
+
+		var msPtr *proto.MatchState
+		if tickCount%int64(matchStateEvery) == 0 {
+			ms := r.state.BuildMatchState(nowMs)
+			msPtr = &ms
+		}
+		tickCount++
+
+		if r.eventSink != nil && (len(events) > 0 || msPtr != nil) {
+			r.eventSink(r.matchID, events, msPtr)
+		}
 		dur := time.Since(t0)
 		for {
 			prev := r.MaxTickDurNs.Load()

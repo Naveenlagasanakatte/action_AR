@@ -2,6 +2,9 @@ package clocksync
 
 import "math"
 
+// MaxReasonableRTTNs bounds accepted clock-sync RTT samples to 2 seconds.
+const MaxReasonableRTTNs int64 = 2_000_000_000
+
 // Estimator tracks RTT and client-to-server clock offset using the minimum-RTT sample of the last 10.
 type Estimator struct {
 	samples       [10]sample
@@ -16,8 +19,13 @@ type sample struct {
 }
 
 func (e *Estimator) RecordSample(clientSentNs, serverRecvNs, rttNs int64) {
-	if rttNs <= 0 {
-		return
+	_ = e.TryRecordSample(clientSentNs, serverRecvNs, rttNs)
+}
+
+// TryRecordSample validates timestamps and RTT bounds before updating the estimator.
+func (e *Estimator) TryRecordSample(clientSentNs, serverRecvNs, rttNs int64) bool {
+	if clientSentNs <= 0 || serverRecvNs <= 0 || rttNs <= 0 || rttNs > MaxReasonableRTTNs {
+		return false
 	}
 	rttMs := float64(rttNs) / 1e6
 	if e.SmoothedRTTMs == 0 {
@@ -33,6 +41,11 @@ func (e *Estimator) RecordSample(clientSentNs, serverRecvNs, rttNs int64) {
 	if e.count < len(e.samples) {
 		e.count++
 	}
+	return true
+}
+
+func (e *Estimator) HasSamples() bool {
+	return e.count > 0
 }
 
 func (e *Estimator) BestOffsetNs() int64 {
@@ -51,5 +64,17 @@ func (e *Estimator) BestOffsetNs() int64 {
 }
 
 func (e *Estimator) ToServerTimeNs(clientTimestampNs int64) int64 {
+	if e.count == 0 {
+		return clientTimestampNs
+	}
 	return clientTimestampNs + e.BestOffsetNs()
+}
+
+// ToServerTimeMsOrFallback converts a client timestamp to server ms only when a valid
+// clock-sync sample exists; otherwise it safely returns fallbackServerMs without rewinding.
+func (e *Estimator) ToServerTimeMsOrFallback(clientTimestampNs uint64, fallbackServerMs int64) int64 {
+	if e.count == 0 || clientTimestampNs == 0 || clientTimestampNs > math.MaxInt64 {
+		return fallbackServerMs
+	}
+	return (int64(clientTimestampNs) + e.BestOffsetNs()) / 1_000_000
 }

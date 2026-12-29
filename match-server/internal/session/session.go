@@ -178,6 +178,30 @@ func (m *Manager) ActiveCount() int {
 	return len(m.byID)
 }
 
+// Snapshot returns a copy of currently tracked session pointers without holding Manager.mu.
+func (m *Manager) Snapshot() []*Session {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	out := make([]*Session, 0, len(m.byID))
+	for _, s := range m.byID {
+		out = append(out, s)
+	}
+	return out
+}
+
+// SnapshotMatch returns sessions currently belonging to matchID.
+func (m *Manager) SnapshotMatch(matchID string) []*Session {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	var out []*Session
+	for _, s := range m.byID {
+		if s.MatchID == matchID {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
 func (s *Session) AllowPacket(now time.Time) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -264,15 +288,22 @@ func (s *Session) NextSeq() uint16 {
 // ProcessAckAndSeq records an incoming sequence (if non-zero) and processes
 // piggybacked ACKs atomically. Returns isDup=true for duplicate sequences.
 func (s *Session) ProcessAckAndSeq(seq, ack uint16, ackBits uint32) (isDup bool) {
+	isDup, _ = s.ProcessAckAndSeqCount(seq, ack, ackBits)
+	return isDup
+}
+
+// ProcessAckAndSeqCount records an incoming sequence and returns both duplicate
+// status and the number of newly acknowledged reliable outbound entries.
+func (s *Session) ProcessAckAndSeqCount(seq, ack uint16, ackBits uint32) (isDup bool, ackedCount int) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if seq != 0 {
 		isDup = s.AckWin.Record(seq)
 	}
 	if !isDup {
-		s.Reliable.Ack(ack, ackBits)
+		ackedCount = s.Reliable.AckCount(ack, ackBits)
 	}
-	return isDup
+	return isDup, ackedCount
 }
 
 // AckState returns the latest remote seq and 32-bit ack mask for outgoing headers.
@@ -298,8 +329,14 @@ func (s *Session) DueRetransmits(now time.Time) ([][]byte, bool) {
 	return s.Reliable.DueRetransmits(now, rtt)
 }
 
-func (s *Session) RecordClockSample(clientSentNs, serverRecvNs, rttNs int64) {
+func (s *Session) RecordClockSample(clientSentNs, serverRecvNs, rttNs int64) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.Clock.RecordSample(clientSentNs, serverRecvNs, rttNs)
+	return s.Clock.TryRecordSample(clientSentNs, serverRecvNs, rttNs)
+}
+
+func (s *Session) ToServerTimeMsOrFallback(clientTimestampNs uint64, fallbackServerMs int64) int64 {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.Clock.ToServerTimeMsOrFallback(clientTimestampNs, fallbackServerMs)
 }

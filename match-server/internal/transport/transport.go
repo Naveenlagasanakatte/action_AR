@@ -44,18 +44,27 @@ func (q *ReliableQueue) Enqueue(seq uint16, pkt []byte, now time.Time) error {
 }
 
 func (q *ReliableQueue) Ack(ack uint16, ackBits uint32) {
+	_ = q.AckCount(ack, ackBits)
+}
+
+// AckCount removes acknowledged entries and returns how many were newly cleared.
+func (q *ReliableQueue) AckCount(ack uint16, ackBits uint32) int {
+	acked := 0
 	kept := q.entries[:0]
 	for _, e := range q.entries {
 		if e.Seq == ack {
+			acked++
 			continue
 		}
 		diff := ack - e.Seq
 		if diff >= 1 && diff <= 32 && (ackBits&(1<<(diff-1))) != 0 {
+			acked++
 			continue
 		}
 		kept = append(kept, e)
 	}
 	q.entries = kept
+	return acked
 }
 
 func (q *ReliableQueue) DueRetransmits(now time.Time, smoothedRTTMs float64) ([][]byte, bool) {

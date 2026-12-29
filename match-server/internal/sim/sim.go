@@ -419,6 +419,140 @@ func (r *RoomState) finishMatch(nowMs int64) {
 	r.transitionTo(PhaseEnded, nowMs)
 }
 
+// HandlePlayerState updates authoritative pose history hints from an active player.
+// Clients cannot mutate HP, shield, ammo, team, score, or alive state via PlayerState.
+func (r *RoomState) HandlePlayerState(slot uint8, ps proto.PlayerState, nowMs int64) bool {
+	p := r.findBySlot(slot)
+	if p == nil || !p.Alive || !p.Connected {
+		return false
+	}
+	p.PosX = ps.PosX
+	p.PosY = ps.PosY
+	p.PosZ = ps.PosZ
+	p.HasPose = true
+	return true
+}
+
+// HandleEquip validates that weaponIdx is in the player's authoritative loadout
+// before switching weapons and cancelling any in-progress reload.
+func (r *RoomState) HandleEquip(slot uint8, weaponIdx uint8, nowMs int64) bool {
+	p := r.findBySlot(slot)
+	if p == nil || r.Phase != PhasePlaying || !p.Alive || !p.Connected {
+		return false
+	}
+	allowed := false
+	for i := 0; i < p.LoadoutCount; i++ {
+		if p.Loadout[i] == weaponIdx {
+			allowed = true
+			break
+		}
+	}
+	if !allowed || weaponIdx == p.EquippedWeapon {
+		return false
+	}
+	p.EquippedWeapon = weaponIdx
+	p.ReloadingUntilMs = 0
+	p.SwitchUntilMs = nowMs + 250
+	return true
+}
+
+// HandleReload starts an authoritative reload when the player is alive, not
+// already reloading, and below magazine capacity.
+func (r *RoomState) HandleReload(slot uint8, nowMs int64) bool {
+	p := r.findBySlot(slot)
+	if p == nil || r.Phase != PhasePlaying || !p.Alive || !p.Connected {
+		return false
+	}
+	if p.ReloadingUntilMs > 0 {
+		return false
+	}
+	spec, ok := weapons.ByIndex(p.EquippedWeapon)
+	if !ok || p.Ammo[p.EquippedWeapon] >= uint16(spec.MagSize) {
+		return false
+	}
+	p.ReloadingUntilMs = nowMs + int64(spec.ReloadMs)
+	return true
+}
+
+// HandleRespawnRequest respawns a dead connected player only after the
+// authoritative RespawnAtMs delay has elapsed.
+func (r *RoomState) HandleRespawnRequest(slot uint8, nowMs int64, events []OutEvent) ([]OutEvent, bool) {
+	p := r.findBySlot(slot)
+	if p == nil || r.Phase != PhasePlaying || p.Alive || !p.Connected {
+		return events, false
+	}
+	if p.RespawnAtMs <= 0 || nowMs < p.RespawnAtMs {
+		return events, false
+	}
+	p.Alive = true
+	p.HP = 100
+	p.Shield = 50
+	p.RespawnAtMs = 0
+	p.ProtectUntilMs = nowMs + int64(r.Cfg.SpawnProtectionMs)
+	events = append(events, OutEvent{
+		Kind: proto.MsgRespawn,
+		Respawn: proto.Respawn{
+			PlayerID:          p.Slot,
+			SpawnProtectionMs: uint16(r.Cfg.SpawnProtectionMs),
+		},
+	})
+	return events, true
+}
+
+// HandleLeave marks a player disconnected while retaining their roster entry.
+func (r *RoomState) HandleLeave(slot uint8, nowMs int64) bool {
+	p := r.findBySlot(slot)
+	if p == nil {
+		return false
+	}
+	p.Connected = false
+	if p.DisconnectedAtMs == 0 {
+		p.DisconnectedAtMs = nowMs
+	}
+	return true
+}
+
+// BuildMatchState constructs a protocol v1 MatchState snapshot (zero allocations;
+// Deaths is intentionally omitted in v1).
+func (r *RoomState) BuildMatchState(nowMs int64) proto.MatchState {
+	var remMs int64
+	switch r.Phase {
+	case PhaseWaiting:
+		remMs = WaitingTimeoutMs - (nowMs - r.PhaseStartMs)
+	case PhaseCountdown:
+		remMs = CountdownMs - (nowMs - r.PhaseStartMs)
+	case PhasePlaying:
+		remMs = int64(r.Cfg.MatchDurationSec)*1000 - (nowMs - r.PlayStartMs)
+	case PhaseEnded:
+		remMs = EndedLingerMs - (nowMs - r.PhaseStartMs)
+	}
+	if remMs < 0 {
+		remMs = 0
+	}
+	remSec := min(65535, int(remMs/1000))
+	ms := proto.MatchState{
+		Phase:        uint8(r.Phase),
+		RemainingSec: uint16(remSec),
+		PlayerCount:  uint8(min(8, r.PlayerCount)),
+	}
+	for i := 0; i < int(ms.PlayerCount); i++ {
+		p := &r.Players[i]
+		alive := uint8(0)
+		if p.Alive {
+			alive = 1
+		}
+		ms.Players[i] = proto.MatchPlayerSnap{
+			Slot:   p.Slot,
+			HP:     uint16(max(0, p.HP)),
+			Shield: uint16(max(0, p.Shield)),
+			Ammo:   p.Ammo[p.EquippedWeapon],
+			Kills:  uint16(max(0, p.Kills)),
+			Alive:  alive,
+		}
+	}
+	return ms
+}
+
 // MarkPlayerDisconnected marks a player disconnected on idle timeout/leave
 // while retaining their roster entry for match-result consistency.
 // If cutoffMs > 0, players who reconnected strictly after cutoffMs are left connected.
