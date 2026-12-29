@@ -38,7 +38,7 @@ async def create_room(
     limiter: Annotated[RateLimiter, Depends(get_rate_limiter)],
     clock: Annotated[Clock, Depends(get_clock)],
     settings: Annotated[Any, Depends(get_settings_dep)],
-) -> dict:
+) -> dict[str, Any]:
     rl = await limiter.check(f"room_create:{user.id}", settings.rate_limit_room_create_per_min, 60)
     if not rl.allowed:
         raise ApiError(
@@ -66,7 +66,7 @@ async def join_room(
     limiter: Annotated[RateLimiter, Depends(get_rate_limiter)],
     clock: Annotated[Clock, Depends(get_clock)],
     settings: Annotated[Any, Depends(get_settings_dep)],
-) -> dict:
+) -> dict[str, Any]:
     rl = await limiter.check(f"room_join:{user.id}", settings.rate_limit_room_join_per_min, 60)
     if not rl.allowed:
         raise ApiError(
@@ -87,7 +87,7 @@ async def get_room(
     limiter: Annotated[RateLimiter, Depends(get_rate_limiter)],
     clock: Annotated[Clock, Depends(get_clock)],
     settings: Annotated[Any, Depends(get_settings_dep)],
-) -> dict:
+) -> dict[str, Any]:
     rl = await limiter.check(f"room_get:{user.id}", settings.rate_limit_room_get_per_min, 60)
     if not rl.allowed:
         raise ApiError(
@@ -122,7 +122,7 @@ async def leave_room(
     code: str,
     user: Annotated[Any, Depends(get_current_user)],
     svc: Annotated[RoomService, Depends(get_room_service)],
-) -> dict:
+) -> dict[str, Any]:
     return await svc.leave_room(code, str(user.id))
 
 
@@ -132,7 +132,7 @@ async def set_ready(
     body: ReadyRequest,
     user: Annotated[Any, Depends(get_current_user)],
     svc: Annotated[RoomService, Depends(get_room_service)],
-) -> dict:
+) -> dict[str, Any]:
     return await svc.set_ready(code, str(user.id), body.ready)
 
 
@@ -142,7 +142,7 @@ async def start_room(
     user: Annotated[Any, Depends(get_current_user)],
     svc: Annotated[RoomService, Depends(get_room_service)],
     clock: Annotated[Clock, Depends(get_clock)],
-) -> dict:
+) -> dict[str, Any]:
     return await svc.start_room(code, str(user.id), clock.now())
 
 
@@ -152,7 +152,7 @@ async def get_ticket(
     user: Annotated[Any, Depends(get_current_user)],
     svc: Annotated[RoomService, Depends(get_room_service)],
     clock: Annotated[Clock, Depends(get_clock)],
-) -> dict:
+) -> dict[str, Any]:
     return await svc.get_ticket(code, str(user.id), clock.now())
 
 
@@ -162,7 +162,7 @@ async def get_qr(
     svc: Annotated[RoomService, Depends(get_room_service)],
     settings: Annotated[Any, Depends(get_settings_dep)],
     format: Annotated[Literal["json", "svg"], Query()] = "json",
-):
+) -> Any:
     mime, content = await svc.get_qr(code, format)
     if mime == "image/svg+xml":
         return Response(content=content, media_type=mime)

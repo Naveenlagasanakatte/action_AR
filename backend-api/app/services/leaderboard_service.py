@@ -140,7 +140,9 @@ class LeaderboardService:
             return weekly_period_key(now)
         return self.GLOBAL_KEY
 
-    async def _hydrate_entries(self, raw_pairs: list, offset: int) -> list[dict[str, Any]]:
+    async def _hydrate_entries(
+        self, raw_pairs: list[tuple[Any, Any]], offset: int
+    ) -> list[dict[str, Any]]:
         if not raw_pairs:
             return []
         uuids = []

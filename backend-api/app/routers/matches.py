@@ -56,7 +56,7 @@ async def complete_solo(
     user: Annotated[Any, Depends(get_current_user)],
     svc: Annotated[MatchService, Depends(get_match_service)],
     clock: Annotated[Clock, Depends(get_clock)],
-) -> dict:
+) -> dict[str, Any]:
     return await svc.record_solo_complete(
         user.id,
         body.wave_reached,
@@ -78,7 +78,7 @@ async def post_internal_match_result(
     svc: Annotated[MatchService, Depends(get_match_service)],
     clock: Annotated[Clock, Depends(get_clock)],
     settings: Annotated[Any, Depends(get_settings_dep)],
-) -> dict:
+) -> dict[str, Any]:
     if settings.internal_allowed_ips:
         allowed = {ip.strip() for ip in settings.internal_allowed_ips.split(",") if ip.strip()}
         if get_client_ip(request) not in allowed:

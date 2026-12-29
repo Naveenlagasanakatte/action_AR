@@ -1,4 +1,4 @@
-from typing import Annotated
+from typing import Annotated, Any, cast
 
 from fastapi import APIRouter, Depends, Request
 
@@ -12,7 +12,7 @@ router = APIRouter(tags=["Config"])
 async def get_config(
     settings: Annotated[Settings, Depends(get_settings_dep)],
     clock: Annotated[Clock, Depends(get_clock)],
-) -> dict:
+) -> dict[str, Any]:
     return {
         "min_client_version": settings.min_client_version,
         "server_time": clock.now().isoformat(),
@@ -32,5 +32,5 @@ async def get_config(
 
 
 @router.get("/.well-known/jwks.json", summary="Get EdDSA public JWKS for match tickets")
-async def get_jwks(request: Request) -> dict:
-    return request.app.state.ticket_service.jwks()
+async def get_jwks(request: Request) -> dict[str, Any]:
+    return cast(dict[str, Any], request.app.state.ticket_service.jwks())

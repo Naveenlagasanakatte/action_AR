@@ -1,7 +1,9 @@
 import uuid
 from datetime import datetime, timedelta
+from typing import Any
 
 from sqlalchemy import delete, select, update
+from sqlalchemy.engine import CursorResult
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import AuthIdentity, RefreshToken, User
@@ -103,7 +105,7 @@ class AuthRepository:
         await self._db.flush()
 
     async def purge_expired_or_revoked_tokens(self, cutoff: datetime) -> int:
-        res = await self._db.execute(
+        res: CursorResult[Any] = await self._db.execute(  # type: ignore[assignment]
             delete(RefreshToken).where(
                 (RefreshToken.expires_at < cutoff)
                 | (RefreshToken.revoked_at.is_not(None) & (RefreshToken.revoked_at < cutoff))

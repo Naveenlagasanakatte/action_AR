@@ -2,9 +2,12 @@ import logging
 import pathlib
 import time
 import uuid
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
+from typing import Any, cast
 
 from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 
@@ -42,15 +45,16 @@ from app.services.room_service import StaticDirectory
 
 
 def _load_ticket_service(cfg: Settings) -> MatchTicketService:
-    priv = None
+    priv: Ed25519PrivateKey | None = None
     if cfg.ticket_private_key_path and pathlib.Path(cfg.ticket_private_key_path).exists():
         raw = pathlib.Path(cfg.ticket_private_key_path).read_bytes()
-        priv = serialization.load_pem_private_key(raw, password=None)  # type: ignore[assignment]
+        loaded = serialization.load_pem_private_key(raw, password=None)
+        if not isinstance(loaded, Ed25519PrivateKey):
+            raise RuntimeError("TICKET_PRIVATE_KEY_PATH must contain an Ed25519 private key.")
+        priv = loaded
     elif cfg.is_production:
         raise RuntimeError("TICKET_PRIVATE_KEY_PATH is required in production.")
-    return MatchTicketService(
-        private_key=priv, ttl_seconds=cfg.ticket_ttl_seconds
-    )  # type: ignore[arg-type]
+    return MatchTicketService(private_key=priv, ttl_seconds=cfg.ticket_ttl_seconds)
 
 
 def create_app(settings: Settings | None = None, init_infra: bool = True) -> FastAPI:
@@ -59,7 +63,7 @@ def create_app(settings: Settings | None = None, init_infra: bool = True) -> Fas
     configure_logging(cfg.log_level)
 
     @asynccontextmanager
-    async def lifespan(app_instance: FastAPI):
+    async def lifespan(app_instance: FastAPI) -> AsyncIterator[None]:
         if init_infra and getattr(app_instance.state, "engine", None) is None:
             import redis.asyncio as aioredis
 
@@ -103,7 +107,7 @@ def create_app(settings: Settings | None = None, init_infra: bool = True) -> Fas
     app.state.match_directory = StaticDirectory(cfg.match_server_public_addrs)
     app.state.rate_limiter = RateLimiter(None)
 
-    verifiers: dict = {
+    verifiers: dict[str, Any] = {
         "apple": AppleIdentityVerifier(),
         "google_play_games": GooglePlayGamesIdentityVerifier(),
     }
@@ -111,13 +115,16 @@ def create_app(settings: Settings | None = None, init_infra: bool = True) -> Fas
         verifiers["fake"] = FakeIdentityVerifier()
     app.state.identity_verifiers = verifiers
 
-    app.add_exception_handler(ApiError, api_error_handler)
-    app.add_exception_handler(RequestValidationError, validation_error_handler)
+    app.add_exception_handler(ApiError, cast(Any, api_error_handler))
+    app.add_exception_handler(RequestValidationError, cast(Any, validation_error_handler))
 
     logger = logging.getLogger("lightwars.api")
 
     @app.middleware("http")
-    async def request_middleware(request: Request, call_next) -> Response:
+    async def request_middleware(
+        request: Request,
+        call_next: Callable[[Request], Awaitable[Response]],
+    ) -> Response:
         req_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())
         request.state.request_id = req_id
         tok_r = request_id_ctx.set(req_id)

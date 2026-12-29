@@ -1,15 +1,16 @@
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.db.models import User
 from app.deps import Clock, get_clock, get_current_user, get_db_session
 from app.services.leaderboard_service import LeaderboardService
 
 router = APIRouter(prefix="/v1/leaderboards", tags=["Leaderboards"])
 
 
-def _get_redis(request: Request):
+def _get_redis(request: Request) -> Any:
     return getattr(request.app.state, "redis", None)
 
 
@@ -20,7 +21,7 @@ async def get_global(
     clock: Annotated[Clock, Depends(get_clock)],
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
     offset: Annotated[int, Query(ge=0)] = 0,
-) -> dict:
+) -> dict[str, Any]:
     svc = LeaderboardService(db, _get_redis(request))
     return await svc.get_board("global", clock.now(), limit=limit, offset=offset)
 
@@ -32,7 +33,7 @@ async def get_daily(
     clock: Annotated[Clock, Depends(get_clock)],
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
     offset: Annotated[int, Query(ge=0)] = 0,
-) -> dict:
+) -> dict[str, Any]:
     svc = LeaderboardService(db, _get_redis(request))
     return await svc.get_board("daily", clock.now(), limit=limit, offset=offset)
 
@@ -44,7 +45,7 @@ async def get_weekly(
     clock: Annotated[Clock, Depends(get_clock)],
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
     offset: Annotated[int, Query(ge=0)] = 0,
-) -> dict:
+) -> dict[str, Any]:
     svc = LeaderboardService(db, _get_redis(request))
     return await svc.get_board("weekly", clock.now(), limit=limit, offset=offset)
 
@@ -52,9 +53,9 @@ async def get_weekly(
 @router.get("/me", summary="Get current player's ranks across leaderboards")
 async def get_my_ranks(
     request: Request,
-    user: Annotated[object, Depends(get_current_user)],
+    user: Annotated[User, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db_session)],
     clock: Annotated[Clock, Depends(get_clock)],
-) -> dict:
+) -> dict[str, Any]:
     svc = LeaderboardService(db, _get_redis(request))
     return await svc.get_player_ranks(user.id, clock.now())

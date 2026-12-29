@@ -36,7 +36,7 @@ class PutLoadoutRequest(BaseModel):
 
 
 @router.get("", summary="Get current player profile")
-async def get_me(user: Annotated[Any, Depends(get_current_user)]) -> dict:
+async def get_me(user: Annotated[Any, Depends(get_current_user)]) -> dict[str, Any]:
     return {
         "id": str(user.id),
         "display_name": user.display_name,
@@ -51,7 +51,7 @@ async def patch_me(
     body: UpdateProfileRequest,
     user: Annotated[Any, Depends(get_current_user)],
     clock: Annotated[Clock, Depends(get_clock)],
-) -> dict:
+) -> dict[str, Any]:
     try:
         user.display_name = validate_display_name(body.display_name)
     except ValueError as exc:
@@ -65,7 +65,7 @@ async def delete_me(
     user: Annotated[Any, Depends(get_current_user)],
     svc: Annotated[AuthService, Depends(get_auth_service)],
     clock: Annotated[Clock, Depends(get_clock)],
-) -> dict:
+) -> dict[str, Any]:
     await svc.delete_me(user.id, clock.now())
     return {"deleted": True}
 
@@ -74,7 +74,7 @@ async def delete_me(
 async def get_progression(
     user: Annotated[Any, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db_session)],
-) -> dict:
+) -> dict[str, Any]:
     prog = compute_progression(user.xp)
     catalog = await MatchRepository(db).get_weapon_catalog()
     unlocked = derive_unlocked_weapons(prog.level, [(w.weapon_id, w.unlock_level) for w in catalog])
@@ -91,7 +91,7 @@ async def get_progression(
 async def get_stats(
     user: Annotated[Any, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db_session)],
-) -> dict:
+) -> dict[str, Any]:
     return await MatchRepository(db).get_user_stats_aggregate(user.id)
 
 
@@ -100,7 +100,7 @@ async def get_profile(
     user: Annotated[Any, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db_session)],
     clock: Annotated[Clock, Depends(get_clock)],
-) -> dict:
+) -> dict[str, Any]:
     prog = compute_progression(user.xp)
     eco = EconomyService(db)
     inv = await eco.get_inventory(user, clock.now())
@@ -130,7 +130,7 @@ async def get_inventory(
     user: Annotated[Any, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db_session)],
     clock: Annotated[Clock, Depends(get_clock)],
-) -> dict:
+) -> dict[str, Any]:
     return await EconomyService(db).get_inventory(user, clock.now())
 
 
@@ -138,7 +138,7 @@ async def get_inventory(
 async def list_rewards(
     user: Annotated[Any, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db_session)],
-) -> dict:
+) -> dict[str, Any]:
     return {"rewards": await EconomyService(db).list_rewards(user.id)}
 
 
@@ -148,7 +148,7 @@ async def claim_reward(
     user: Annotated[Any, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db_session)],
     clock: Annotated[Clock, Depends(get_clock)],
-) -> dict:
+) -> dict[str, Any]:
     return await EconomyService(db).claim_reward(user, body.reward_id, clock.now())
 
 
@@ -156,7 +156,7 @@ async def claim_reward(
 async def list_loadouts(
     user: Annotated[Any, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db_session)],
-) -> dict:
+) -> dict[str, Any]:
     repo = MatchRepository(db)
     slots = []
     for slot in (1, 2, 3):
@@ -182,7 +182,7 @@ async def list_loadouts(
 async def get_current_loadout(
     user: Annotated[Any, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db_session)],
-) -> dict:
+) -> dict[str, Any]:
     slot = getattr(user, "active_loadout_slot", 1)
     row = await MatchRepository(db).get_loadout(user.id, slot)
     if row is None:
@@ -206,7 +206,7 @@ async def put_current_loadout(
     user: Annotated[Any, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db_session)],
     clock: Annotated[Clock, Depends(get_clock)],
-) -> dict:
+) -> dict[str, Any]:
     slot = getattr(user, "active_loadout_slot", 1)
     return await EconomyService(db).validate_and_save_loadout(
         user, slot, body.weapon_id, body.tactical_item, body.skin_id, clock.now()
@@ -218,7 +218,7 @@ async def get_loadout(
     slot: int,
     user: Annotated[Any, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db_session)],
-) -> dict:
+) -> dict[str, Any]:
     if not (1 <= slot <= 3):
         raise ApiError(422, ErrorCode.VALIDATION_ERROR, "Invalid Slot", "Slot must be 1..3.")
     row = await MatchRepository(db).get_loadout(user.id, slot)
@@ -244,7 +244,7 @@ async def put_loadout(
     user: Annotated[Any, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db_session)],
     clock: Annotated[Clock, Depends(get_clock)],
-) -> dict:
+) -> dict[str, Any]:
     if not _SKIN_RE.match(body.skin_id):
         raise ApiError(
             422,

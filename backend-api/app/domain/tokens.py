@@ -55,7 +55,7 @@ class AccessTokenService:
 
     def decode(self, token: str, now: datetime | None = None) -> dict[str, Any]:
         last_err: Exception | None = None
-        options = {"require": ["iss", "aud", "sub", "iat", "exp", "jti", "typ"]}
+        options: Any = {"require": ["iss", "aud", "sub", "iat", "exp", "jti", "typ"]}
         for key in self._keys:
             try:
                 claims: dict[str, Any] = jwt.decode(

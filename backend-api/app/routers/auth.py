@@ -46,7 +46,7 @@ async def auth_guest(
     limiter: Annotated[RateLimiter, Depends(get_rate_limiter)],
     clock: Annotated[Clock, Depends(get_clock)],
     settings: Annotated[Any, Depends(get_settings_dep)],
-) -> dict:
+) -> dict[str, Any]:
     ip = get_client_ip(request)
     rl = await limiter.check(
         f"guest:ip:{ip}",
@@ -82,7 +82,7 @@ async def auth_refresh(
     request: Request,
     svc: Annotated[AuthService, Depends(get_auth_service)],
     clock: Annotated[Clock, Depends(get_clock)],
-) -> dict:
+) -> dict[str, Any]:
     return await svc.refresh(body.refresh_token, request.headers.get("User-Agent"), clock.now())
 
 
@@ -91,7 +91,7 @@ async def auth_logout(
     body: RefreshRequest,
     svc: Annotated[AuthService, Depends(get_auth_service)],
     clock: Annotated[Clock, Depends(get_clock)],
-) -> dict:
+) -> dict[str, Any]:
     await svc.logout(body.refresh_token, clock.now())
     return {"logged_out": True}
 
@@ -102,7 +102,7 @@ async def auth_link(
     user: Annotated[Any, Depends(get_current_user)],
     svc: Annotated[AuthService, Depends(get_auth_service)],
     clock: Annotated[Clock, Depends(get_clock)],
-) -> dict:
+) -> dict[str, Any]:
     return await svc.link_identity(user.id, body.provider, body.credential, clock.now())
 
 
@@ -112,7 +112,7 @@ async def auth_login(
     request: Request,
     svc: Annotated[AuthService, Depends(get_auth_service)],
     clock: Annotated[Clock, Depends(get_clock)],
-) -> dict:
+) -> dict[str, Any]:
     return await svc.login_identity(
         body.provider,
         body.credential,

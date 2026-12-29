@@ -18,7 +18,7 @@ async def list_weapons(
     request: Request,
     response: Response,
     db: Annotated[AsyncSession, Depends(get_db_session)],
-):
+) -> Any:
     rows = await MatchRepository(db).get_weapon_catalog()
     items = []
     for w in rows:
@@ -61,5 +61,5 @@ async def unlock_weapon(
     user: Annotated[Any, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db_session)],
     clock: Annotated[Clock, Depends(get_clock)],
-) -> dict:
+) -> dict[str, Any]:
     return await EconomyService(db).unlock_weapon(user, weapon_id, clock.now())

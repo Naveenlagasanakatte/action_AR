@@ -1,4 +1,4 @@
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, cast
 
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, ConfigDict, Field
@@ -42,7 +42,7 @@ class RestorePurchasesRequest(BaseModel):
 def _resolve_verifier(request: Request, platform: str, is_production: bool) -> IReceiptVerifier:
     override = getattr(request.app.state, "iap_verifier", None)
     if override is not None:
-        return override
+        return cast(IReceiptVerifier, override)
     if platform == "sandbox":
         if is_production:
             raise ApiError(
@@ -58,7 +58,7 @@ def _resolve_verifier(request: Request, platform: str, is_production: bool) -> I
 
 
 @router.get("/products", summary="List cosmetic-only IAP products")
-async def list_products() -> dict:
+async def list_products() -> dict[str, Any]:
     return {
         "products": [
             {
@@ -82,7 +82,7 @@ async def verify_purchase(
     db: Annotated[AsyncSession, Depends(get_db_session)],
     clock: Annotated[Clock, Depends(get_clock)],
     settings: Annotated[Any, Depends(get_settings_dep)],
-) -> dict:
+) -> dict[str, Any]:
     verifier = _resolve_verifier(request, body.platform, settings.is_production)
     svc = IapService(db, verifier)
     return await svc.verify_and_grant(
@@ -103,7 +103,7 @@ async def restore_purchases(
     db: Annotated[AsyncSession, Depends(get_db_session)],
     clock: Annotated[Clock, Depends(get_clock)],
     settings: Annotated[Any, Depends(get_settings_dep)],
-) -> dict:
+) -> dict[str, Any]:
     verifier = _resolve_verifier(request, body.platform, settings.is_production)
     svc = IapService(db, verifier)
     results = []

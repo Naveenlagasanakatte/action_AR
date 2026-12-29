@@ -2,7 +2,7 @@ import ipaddress
 import uuid
 from collections.abc import AsyncGenerator
 from datetime import UTC, datetime
-from typing import Annotated
+from typing import Annotated, cast
 
 import jwt
 from fastapi import Depends, Request
@@ -10,6 +10,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import Settings
+from app.db.models import User
 from app.errors import ApiError, ErrorCode
 from app.logging_config import user_id_ctx
 from app.repositories.auth_repo import AuthRepository
@@ -33,7 +34,7 @@ def get_clock(request: Request) -> Clock:
 
 
 def get_settings_dep(request: Request) -> Settings:
-    return request.app.state.settings
+    return cast(Settings, request.app.state.settings)
 
 
 def get_client_ip(request: Request) -> str:
@@ -116,7 +117,7 @@ async def get_match_service(
 
 
 def get_rate_limiter(request: Request) -> RateLimiter:
-    return request.app.state.rate_limiter
+    return cast(RateLimiter, request.app.state.rate_limiter)
 
 
 async def get_current_user(
@@ -124,7 +125,7 @@ async def get_current_user(
     creds: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
     db: Annotated[AsyncSession, Depends(get_db_session)],
     clock: Annotated[Clock, Depends(get_clock)],
-):
+) -> User:
     if creds is None or not creds.credentials:
         raise ApiError(401, ErrorCode.UNAUTHORIZED, "Unauthorized", "Missing Bearer token.")
     try:

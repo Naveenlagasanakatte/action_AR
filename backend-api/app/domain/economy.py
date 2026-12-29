@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from typing import Any
 
 
 @dataclass(frozen=True)
@@ -137,7 +138,7 @@ IAP_PRODUCTS: dict[str, IapProductSpec] = {
     ),
 }
 
-WEAPON_METADATA: dict[str, dict] = {
+WEAPON_METADATA: dict[str, dict[str, Any]] = {
     "pistol": {
         "category": "sidearm",
         "description": "Balanced semi-auto energy pistol.",

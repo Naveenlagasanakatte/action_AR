@@ -1,6 +1,7 @@
 import asyncio
 import time
 from collections.abc import Awaitable, Callable
+from typing import Any
 
 from fastapi import APIRouter, Request, status
 from fastapi.responses import JSONResponse
@@ -41,7 +42,7 @@ async def check_redis(settings: Settings) -> bool:
 
 
 @router.get("/health")
-async def health(request: Request) -> dict:
+async def health(request: Request) -> dict[str, Any]:
     settings: Settings = request.app.state.settings
     started_at: float = request.app.state.started_at
     uptime_s = round(max(0.0, time.monotonic() - started_at), 3)

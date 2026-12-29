@@ -41,7 +41,7 @@ def select_mvp(candidates: Iterable[MvpCandidate]) -> str | None:
     if not eligible:
         return None
 
-    def sort_key(c: MvpCandidate):
+    def sort_key(c: MvpCandidate) -> tuple[int, int, float, str]:
         acc = (c.shots_hit / c.shots_fired) if c.shots_fired > 0 else 0.0
         return (-compute_mvp_score(c), c.deaths, -acc, c.user_id)
 

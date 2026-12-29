@@ -5,7 +5,6 @@ from sqlalchemy import (
     BigInteger,
     Boolean,
     CheckConstraint,
-    Column,
     DateTime,
     ForeignKey,
     Index,
@@ -15,6 +14,7 @@ from sqlalchemy import (
     UniqueConstraint,
 )
 from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
 
@@ -30,15 +30,19 @@ class User(Base):
         CheckConstraint("coins >= 0", name="users_coins_nonneg"),
     )
 
-    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    display_name = Column(String(24), nullable=False)
-    auth_provider = Column(String(32), nullable=False, default="guest")
-    xp = Column(Integer, nullable=False, default=0)
-    coins = Column(Integer, nullable=False, default=0)
-    active_loadout_slot = Column(Integer, nullable=False, default=1)
-    created_at = Column(DateTime(timezone=True), nullable=False, default=utcnow)
-    updated_at = Column(DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow)
-    deleted_at = Column(DateTime(timezone=True), nullable=True)
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    display_name: Mapped[str] = mapped_column(String(24), nullable=False)
+    auth_provider: Mapped[str] = mapped_column(String(32), nullable=False, default="guest")
+    xp: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    coins: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    active_loadout_slot: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow
+    )
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class AuthIdentity(Base):
@@ -51,18 +55,20 @@ class AuthIdentity(Base):
         ),
     )
 
-    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    user_id = Column(
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
         ForeignKey("users.id", ondelete="CASCADE"),
         nullable=False,
         index=True,
     )
-    provider = Column(String(32), nullable=False)
-    provider_subject = Column(String(256), nullable=False)
-    email = Column(String(320), nullable=True)
-    email_verified = Column(Boolean, nullable=False, default=False)
-    created_at = Column(DateTime(timezone=True), nullable=False, default=utcnow)
+    provider: Mapped[str] = mapped_column(String(32), nullable=False)
+    provider_subject: Mapped[str] = mapped_column(String(256), nullable=False)
+    email: Mapped[str | None] = mapped_column(String(320), nullable=True)
+    email_verified: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
 
 
 class RefreshToken(Base):
@@ -72,15 +78,19 @@ class RefreshToken(Base):
         Index("ix_refresh_tokens_user_id", "user_id"),
     )
 
-    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
-    family_id = Column(UUID(as_uuid=True), nullable=False)
-    token_hash = Column(String(64), nullable=False, unique=True)
-    issued_at = Column(DateTime(timezone=True), nullable=False, default=utcnow)
-    expires_at = Column(DateTime(timezone=True), nullable=False)
-    revoked_at = Column(DateTime(timezone=True), nullable=True)
-    replaced_by = Column(UUID(as_uuid=True), nullable=True)
-    user_agent = Column(String(128), nullable=True)
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    family_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    token_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    issued_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    replaced_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    user_agent: Mapped[str | None] = mapped_column(String(128), nullable=True)
 
 
 class WeaponCatalog(Base):
@@ -93,19 +103,19 @@ class WeaponCatalog(Base):
         CheckConstraint("unlock_level >= 1", name="weapon_unlock_level_pos"),
     )
 
-    weapon_id = Column(String(32), primary_key=True)
-    display_name = Column(String(64), nullable=False)
-    damage = Column(Integer, nullable=False)
-    fire_rate_ms = Column(Integer, nullable=False)
-    mag_size = Column(Integer, nullable=False)
-    reload_ms = Column(Integer, nullable=False)
-    unlock_level = Column(Integer, nullable=False, default=1)
-    category = Column(String(32), nullable=False, default="sidearm")
-    description = Column(String(256), nullable=False, default="")
-    unlock_type = Column(String(32), nullable=False, default="level")
-    unlock_cost_coins = Column(Integer, nullable=False, default=0)
-    rarity = Column(String(24), nullable=False, default="common")
-    is_available = Column(Boolean, nullable=False, default=True)
+    weapon_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    display_name: Mapped[str] = mapped_column(String(64), nullable=False)
+    damage: Mapped[int] = mapped_column(Integer, nullable=False)
+    fire_rate_ms: Mapped[int] = mapped_column(Integer, nullable=False)
+    mag_size: Mapped[int] = mapped_column(Integer, nullable=False)
+    reload_ms: Mapped[int] = mapped_column(Integer, nullable=False)
+    unlock_level: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    category: Mapped[str] = mapped_column(String(32), nullable=False, default="sidearm")
+    description: Mapped[str] = mapped_column(String(256), nullable=False, default="")
+    unlock_type: Mapped[str] = mapped_column(String(32), nullable=False, default="level")
+    unlock_cost_coins: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    rarity: Mapped[str] = mapped_column(String(24), nullable=False, default="common")
+    is_available: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
 
 
 class UserLoadout(Base):
@@ -115,17 +125,19 @@ class UserLoadout(Base):
         UniqueConstraint("user_id", "slot_index", name="uq_user_loadouts_user_slot"),
     )
 
-    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    user_id = Column(
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
         ForeignKey("users.id", ondelete="CASCADE"),
         nullable=False,
         index=True,
     )
-    slot_index = Column(Integer, nullable=False)
-    weapon_id = Column(String(32), ForeignKey("weapon_catalog.weapon_id"), nullable=False)
-    tactical_item = Column(String(32), nullable=False, default="emp_grenade")
-    skin_id = Column(String(64), nullable=False, default="default")
+    slot_index: Mapped[int] = mapped_column(Integer, nullable=False)
+    weapon_id: Mapped[str] = mapped_column(
+        String(32), ForeignKey("weapon_catalog.weapon_id"), nullable=False
+    )
+    tactical_item: Mapped[str] = mapped_column(String(32), nullable=False, default="emp_grenade")
+    skin_id: Mapped[str] = mapped_column(String(64), nullable=False, default="default")
 
 
 class Match(Base):
@@ -135,18 +147,20 @@ class Match(Base):
         Index("ix_matches_started_at", "started_at"),
     )
 
-    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    mode = Column(String(16), nullable=False)
-    room_code = Column(String(6), nullable=True)
-    winner_team = Column(String(16), nullable=True)
-    mvp_user_id = Column(
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    mode: Mapped[str] = mapped_column(String(16), nullable=False)
+    room_code: Mapped[str | None] = mapped_column(String(6), nullable=True)
+    winner_team: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    mvp_user_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True),
         ForeignKey("users.id", ondelete="SET NULL"),
         nullable=True,
     )
-    duration_s = Column(Integer, nullable=False, default=0)
-    started_at = Column(DateTime(timezone=True), nullable=False, default=utcnow)
-    ended_at = Column(DateTime(timezone=True), nullable=True)
+    duration_s: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    started_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class MatchStat(Base):
@@ -161,20 +175,22 @@ class MatchStat(Base):
         Index("ix_match_stats_user_id", "user_id"),
     )
 
-    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    match_id = Column(
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    match_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
         ForeignKey("matches.id", ondelete="CASCADE"),
         nullable=False,
     )
-    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
-    team_id = Column(String(16), nullable=False, default="none")
-    kills = Column(Integer, nullable=False, default=0)
-    deaths = Column(Integer, nullable=False, default=0)
-    shots_fired = Column(Integer, nullable=False, default=0)
-    shots_hit = Column(Integer, nullable=False, default=0)
-    xp_awarded = Column(Integer, nullable=False, default=0)
-    flagged = Column(Boolean, nullable=False, default=False)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    team_id: Mapped[str] = mapped_column(String(16), nullable=False, default="none")
+    kills: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    deaths: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    shots_fired: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    shots_hit: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    xp_awarded: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    flagged: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
 
 
 class PlayerInventory(Base):
@@ -185,12 +201,16 @@ class PlayerInventory(Base):
         Index("ix_player_inventory_user_id", "user_id"),
     )
 
-    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
-    item_type = Column(String(16), nullable=False)
-    item_id = Column(String(64), nullable=False)
-    source = Column(String(32), nullable=False, default="progression")
-    acquired_at = Column(DateTime(timezone=True), nullable=False, default=utcnow)
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    item_type: Mapped[str] = mapped_column(String(16), nullable=False)
+    item_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    source: Mapped[str] = mapped_column(String(32), nullable=False, default="progression")
+    acquired_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
 
 
 class PlayerReward(Base):
@@ -206,15 +226,19 @@ class PlayerReward(Base):
         Index("ix_player_rewards_user_status", "user_id", "status"),
     )
 
-    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
-    source_type = Column(String(32), nullable=False)  # match, level_up, challenge
-    source_id = Column(String(64), nullable=False)
-    reward_type = Column(String(32), nullable=False)  # xp_coins, unlock_item
-    reward_payload_json = Column(Text, nullable=False, default="{}")
-    status = Column(String(16), nullable=False, default="pending")
-    created_at = Column(DateTime(timezone=True), nullable=False, default=utcnow)
-    claimed_at = Column(DateTime(timezone=True), nullable=True)
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    source_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    source_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    reward_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    reward_payload_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="pending")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+    claimed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class PurchaseTransaction(Base):
@@ -230,17 +254,23 @@ class PurchaseTransaction(Base):
         Index("ix_purchase_transactions_user_id", "user_id"),
     )
 
-    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
-    platform = Column(String(16), nullable=False)
-    product_id = Column(String(128), nullable=False)
-    store_transaction_id = Column(String(128), nullable=False)
-    purchase_token_hash = Column(String(64), nullable=False)
-    status = Column(String(24), nullable=False, default="created")
-    raw_status_reason = Column(String(256), nullable=True)
-    created_at = Column(DateTime(timezone=True), nullable=False, default=utcnow)
-    verified_at = Column(DateTime(timezone=True), nullable=True)
-    updated_at = Column(DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow)
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    platform: Mapped[str] = mapped_column(String(16), nullable=False)
+    product_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    store_transaction_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    purchase_token_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="created")
+    raw_status_reason: Mapped[str | None] = mapped_column(String(256), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+    verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow
+    )
 
 
 class PlayerEntitlement(Base):
@@ -250,27 +280,33 @@ class PlayerEntitlement(Base):
         Index("ix_player_entitlements_user_id", "user_id"),
     )
 
-    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
-    product_id = Column(String(128), nullable=False)
-    transaction_id = Column(
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    product_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    transaction_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True),
         ForeignKey("purchase_transactions.id", ondelete="SET NULL"),
         nullable=True,
     )
-    active = Column(Boolean, nullable=False, default=True)
-    granted_at = Column(DateTime(timezone=True), nullable=False, default=utcnow)
-    revoked_at = Column(DateTime(timezone=True), nullable=True)
+    active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    granted_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class LeaderboardScore(Base):
     __tablename__ = "leaderboard_scores"
 
-    user_id = Column(
+    user_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
         ForeignKey("users.id", ondelete="CASCADE"),
         primary_key=True,
     )
-    global_score = Column(BigInteger, nullable=False, default=0)
-    matches_played = Column(Integer, nullable=False, default=0)
-    updated_at = Column(DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow)
+    global_score: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    matches_played: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow
+    )
