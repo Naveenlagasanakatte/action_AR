@@ -15,6 +15,7 @@ namespace LightWars.Combat.Solo
         private readonly EventBus _bus;
         private float _countdownTimer;
         private float _trackingLostTimer;
+        private bool _ended;
 
         public RunState State { get; private set; } = RunState.Ready;
         public string PauseReason { get; private set; } = string.Empty;
@@ -24,6 +25,7 @@ namespace LightWars.Combat.Solo
         public void StartRun()
         {
             if (State != RunState.Ready && State != RunState.GameOver && State != RunState.Summary) return;
+            _ended = false;
             _countdownTimer = CountdownSeconds;
             SetState(RunState.Countdown, string.Empty);
         }
@@ -53,7 +55,17 @@ namespace LightWars.Combat.Solo
 
         public void OnPlayerDied(int finalScore, int waveReached, float accuracy01)
         {
+            if (_ended) return;
+            _ended = true;
             SetState(RunState.GameOver, string.Empty);
+            _bus?.Publish(new RunEndedEvent(finalScore, waveReached, accuracy01));
+        }
+
+        public void OnVictory(int finalScore, int waveReached, float accuracy01)
+        {
+            if (_ended) return;
+            _ended = true;
+            SetState(RunState.Summary, string.Empty);
             _bus?.Publish(new RunEndedEvent(finalScore, waveReached, accuracy01));
         }
 

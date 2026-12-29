@@ -86,6 +86,13 @@ namespace LightWars.Core
 
     public readonly struct GrenadeRequestedEvent { }
     public readonly struct PowerUpRequestedEvent { }
+    public readonly struct ReloadRequestedEvent { }
+
+    public readonly struct FireInputEvent
+    {
+        public readonly bool Held;
+        public FireInputEvent(bool held) { Held = held; }
+    }
 
     public readonly struct MatchLockChangedEvent
     {

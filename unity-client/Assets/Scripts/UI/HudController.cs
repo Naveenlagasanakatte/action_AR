@@ -21,9 +21,14 @@ namespace LightWars.UI
         [SerializeField] private Image hitMarkerImage;
         [SerializeField] private Image reloadArcImage;
         [SerializeField] private Text ammoText;
+        [SerializeField] private Text healthText;
+        [SerializeField] private Text weaponText;
+        [SerializeField] private Text waveText;
 
         private EventBus _eventBus;
         private bool _fireHeld;
+        private bool _fireButtonHeld;
+        private bool _spaceHeld;
         private float _hitFlashTimer;
         private float _reloadDuration;
         private float _reloadElapsed;
@@ -31,11 +36,35 @@ namespace LightWars.UI
 
         public bool IsFireHeld => _fireHeld;
 
-        public void SetFireButtonHeld(bool held) => _fireHeld = held;
+        public void InitializeForTesting(EventBus bus)
+        {
+            _eventBus = bus;
+        }
+
+        public void SetFireButtonHeld(bool held)
+        {
+            _fireButtonHeld = held;
+            UpdateCombinedFireHeld();
+        }
+
+        public void ReleaseAllFireInputs()
+        {
+            _fireButtonHeld = false;
+            _spaceHeld = false;
+            UpdateCombinedFireHeld();
+        }
+
+        private void UpdateCombinedFireHeld()
+        {
+            bool next = _fireButtonHeld || _spaceHeld;
+            if (_fireHeld == next) return;
+            _fireHeld = next;
+            _eventBus?.Publish(new FireInputEvent(next));
+        }
 
         public void OnReloadPressed()
         {
-            // UI publishes intent/input; FireController handles reload via gameplay loop
+            _eventBus?.Publish(new ReloadRequestedEvent());
         }
 
         public void OnGrenadePressed() => _eventBus?.Publish(new GrenadeRequestedEvent());
@@ -50,6 +79,10 @@ namespace LightWars.UI
                 _eventBus.Subscribe<ReloadStartedEvent>(OnReloadStarted);
                 _eventBus.Subscribe<ReloadFinishedEvent>(OnReloadFinished);
                 _eventBus.Subscribe<HitConfirmedEvent>(OnHitConfirmed);
+                _eventBus.Subscribe<VitalsChangedEvent>(OnVitalsChanged);
+                _eventBus.Subscribe<WeaponEquippedEvent>(OnWeaponEquipped);
+                _eventBus.Subscribe<WaveStartedEvent>(OnWaveStarted);
+                _eventBus.Subscribe<RunEndedEvent>(OnRunEnded);
             }
 
             if (layoutConfig != null)
@@ -61,12 +94,32 @@ namespace LightWars.UI
 
         private void OnDisable()
         {
+            ReleaseAllFireInputs();
             if (_eventBus == null) return;
             _eventBus.Unsubscribe<AmmoChangedEvent>(OnAmmoChanged);
             _eventBus.Unsubscribe<SpreadChangedEvent>(OnSpreadChanged);
             _eventBus.Unsubscribe<ReloadStartedEvent>(OnReloadStarted);
             _eventBus.Unsubscribe<ReloadFinishedEvent>(OnReloadFinished);
             _eventBus.Unsubscribe<HitConfirmedEvent>(OnHitConfirmed);
+            _eventBus.Unsubscribe<VitalsChangedEvent>(OnVitalsChanged);
+            _eventBus.Unsubscribe<WeaponEquippedEvent>(OnWeaponEquipped);
+            _eventBus.Unsubscribe<WaveStartedEvent>(OnWaveStarted);
+            _eventBus.Unsubscribe<RunEndedEvent>(OnRunEnded);
+        }
+
+        private void OnApplicationFocus(bool hasFocus)
+        {
+            if (!hasFocus) ReleaseAllFireInputs();
+        }
+
+        private void OnApplicationPause(bool paused)
+        {
+            if (paused) ReleaseAllFireInputs();
+        }
+
+        private void OnRunEnded(RunEndedEvent _)
+        {
+            ReleaseAllFireInputs();
         }
 
         private void Update()
@@ -76,8 +129,16 @@ namespace LightWars.UI
                 // Keyboard editor fallbacks (Space = fire, R = reload)
                 if (Keyboard.current != null)
                 {
-                    if (Keyboard.current.spaceKey.isPressed) _fireHeld = true;
-                    else if (Keyboard.current.spaceKey.wasReleasedThisFrame) _fireHeld = false;
+                    bool spaceDown = Keyboard.current.spaceKey.isPressed;
+                    if (spaceDown != _spaceHeld)
+                    {
+                        _spaceHeld = spaceDown;
+                        UpdateCombinedFireHeld();
+                    }
+                    if (Keyboard.current.rKey.wasPressedThisFrame)
+                    {
+                        OnReloadPressed();
+                    }
                 }
 
                 if (_hitFlashTimer > 0f && hitMarkerImage != null)
@@ -131,6 +192,24 @@ namespace LightWars.UI
             {
                 hitMarkerImage.color = evt.IsHeadshot ? new Color(1f, 0.84f, 0.1f, 1f) : Color.white;
             }
+        }
+
+        private void OnVitalsChanged(VitalsChangedEvent evt)
+        {
+            if (healthText != null)
+            {
+                healthText.text = $"HP {Mathf.CeilToInt(evt.Health)}/{Mathf.CeilToInt(evt.MaxHealth)}  SHD {Mathf.CeilToInt(evt.Shield)}/{Mathf.CeilToInt(evt.MaxShield)}";
+            }
+        }
+
+        private void OnWeaponEquipped(WeaponEquippedEvent evt)
+        {
+            if (weaponText != null) weaponText.text = evt.DisplayName;
+        }
+
+        private void OnWaveStarted(WaveStartedEvent evt)
+        {
+            if (waveText != null) waveText.text = $"WAVE {evt.WaveNumber}";
         }
     }
 }

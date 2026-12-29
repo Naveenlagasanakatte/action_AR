@@ -86,6 +86,8 @@ namespace LightWars.Combat.Editor
                 go => go.GetComponent<BoltSystem>() != null,
                 go => go.GetComponent<HudController>() != null,
                 go => go.GetComponent<SoloRunUI>() != null,
+                go => go.GetComponent<DesktopMouseLookController>() != null,
+                go => go.GetComponent<HoldToFireButton>() != null,
                 go => go.GetComponent<EventSystem>() != null);
             ValidateScene("Results", ResultsPath,
                 go => go.GetComponent<ResultsScreenController>() != null,
@@ -164,8 +166,8 @@ namespace LightWars.Combat.Editor
             ground.transform.localScale = new Vector3(2f, 1f, 2f);
 
             var systems = new GameObject("SoloSystems");
-            systems.AddComponent<BoltSystem>();
-            systems.AddComponent<ImpactDecalAndExplosionPool>();
+            var boltSys = systems.AddComponent<BoltSystem>();
+            var impactPool = systems.AddComponent<ImpactDecalAndExplosionPool>();
             systems.AddComponent<DroneAudioPool>();
             systems.AddComponent<WeaponAudioPlayer>();
 
@@ -177,15 +179,27 @@ namespace LightWars.Combat.Editor
             safeRoot.AddComponent<DamageFeedbackUI>();
             var soloUi = safeRoot.AddComponent<SoloRunUI>();
 
-            Text status = CreateText(safeRoot.transform, "ArenaStatusText", font, "AR: Placeholder (No Device)", 28,
-                new Vector2(0.5f, 0.88f), new Vector2(960f, 140f), TextAnchor.MiddleCenter);
+            Text status = CreateText(safeRoot.transform, "ArenaStatusText", font, "AR: Placeholder (No Device)", 24,
+                new Vector2(0.5f, 0.94f), new Vector2(960f, 52f), TextAnchor.MiddleCenter);
+            Text waveText = CreateText(safeRoot.transform, "WaveText", font, "WAVE 0", 34,
+                new Vector2(0.18f, 0.88f), new Vector2(300f, 56f), TextAnchor.MiddleLeft);
+            Text enemyCountText = CreateText(safeRoot.transform, "EnemyCountText", font, "ENEMIES 0", 30,
+                new Vector2(0.50f, 0.88f), new Vector2(300f, 56f), TextAnchor.MiddleCenter);
+            Text scoreText = CreateText(safeRoot.transform, "ScoreText", font, "SCORE 0", 30,
+                new Vector2(0.82f, 0.88f), new Vector2(300f, 56f), TextAnchor.MiddleRight);
+            Text accuracyText = CreateText(safeRoot.transform, "AccuracyText", font, "ACC 0%", 26,
+                new Vector2(0.82f, 0.83f), new Vector2(260f, 44f), TextAnchor.MiddleRight);
+            Text healthText = CreateText(safeRoot.transform, "HealthText", font, "HP 100/100  SHD 50/50", 32,
+                new Vector2(0.28f, 0.22f), new Vector2(520f, 56f), TextAnchor.MiddleLeft);
+            Text weaponText = CreateText(safeRoot.transform, "WeaponText", font, "Pulse Pistol", 28,
+                new Vector2(0.75f, 0.28f), new Vector2(360f, 48f), TextAnchor.MiddleCenter);
             Text ammoText = CreateText(safeRoot.transform, "AmmoText", font, "12/12", 42,
-                new Vector2(0.5f, 0.24f), new Vector2(360f, 70f), TextAnchor.MiddleCenter);
+                new Vector2(0.75f, 0.22f), new Vector2(360f, 64f), TextAnchor.MiddleCenter);
 
             var safetyGo = new GameObject("SafetyBanner", typeof(RectTransform), typeof(Image));
             safetyGo.transform.SetParent(safeRoot.transform, false);
             var sRt = safetyGo.GetComponent<RectTransform>();
-            sRt.anchorMin = sRt.anchorMax = new Vector2(0.5f, 0.74f);
+            sRt.anchorMin = sRt.anchorMax = new Vector2(0.5f, 0.72f);
             sRt.sizeDelta = new Vector2(900f, 90f);
             safetyGo.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0.65f);
             Text safetyText = CreateText(safetyGo.transform, "SafetyBannerText", font,
@@ -194,19 +208,39 @@ namespace LightWars.Combat.Editor
             safetyGo.SetActive(false);
 
             Button fireBtn = CreateButton(safeRoot.transform, "FireButton", font, "FIRE",
-                new Vector2(0.75f, 0.12f), new Vector2(280f, 110f));
-            Button reloadBtn = CreateButton(safeRoot.transform, "ReloadButton", font, "RELOAD",
-                new Vector2(0.25f, 0.12f), new Vector2(260f, 100f));
-            Button endBtn = CreateButton(safeRoot.transform, "EndRunButton", font, "END RUN",
-                new Vector2(0.82f, 0.94f), new Vector2(220f, 76f));
+                new Vector2(0.75f, 0.11f), new Vector2(280f, 110f));
+            var holdFire = fireBtn.gameObject.AddComponent<HoldToFireButton>();
+            AssignField(holdFire, "hud", hud);
 
-            UnityEventTools.AddPersistentListener(fireBtn.onClick, arenaCtrl.OnClickFire);
-            UnityEventTools.AddPersistentListener(reloadBtn.onClick, arenaCtrl.OnClickReload);
+            Button reloadBtn = CreateButton(safeRoot.transform, "ReloadButton", font, "RELOAD",
+                new Vector2(0.25f, 0.11f), new Vector2(260f, 100f));
+            Button endBtn = CreateButton(safeRoot.transform, "EndRunButton", font, "END RUN",
+                new Vector2(0.84f, 0.94f), new Vector2(200f, 64f));
+
+            UnityEventTools.AddPersistentListener(reloadBtn.onClick, hud.OnReloadPressed);
             UnityEventTools.AddPersistentListener(endBtn.onClick, arenaCtrl.OnClickEndRun);
 
+            UnityEngine.Camera mainCam = UnityEngine.Camera.main;
+            if (mainCam != null)
+            {
+                var mouseLook = mainCam.gameObject.AddComponent<DesktopMouseLookController>();
+                AssignField(mouseLook, "targetCamera", mainCam);
+            }
+
             AssignField(arenaCtrl, "arenaRoot", arenaRoot.transform);
+            AssignField(arenaCtrl, "aimCamera", mainCam);
+            AssignField(arenaCtrl, "boltSystem", boltSys);
+            AssignField(arenaCtrl, "impactPool", impactPool);
             AssignField(arenaCtrl, "statusText", status);
+            AssignField(arenaCtrl, "scoreText", scoreText);
+            AssignField(arenaCtrl, "accuracyText", accuracyText);
+            AssignField(arenaCtrl, "enemyCountText", enemyCountText);
+
             AssignField(hud, "ammoText", ammoText);
+            AssignField(hud, "healthText", healthText);
+            AssignField(hud, "weaponText", weaponText);
+            AssignField(hud, "waveText", waveText);
+
             AssignField(soloUi, "safetyBannerRoot", safetyGo);
             AssignField(soloUi, "safetyBannerText", safetyText);
 

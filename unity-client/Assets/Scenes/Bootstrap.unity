@@ -119,7 +119,7 @@ NavMeshSettings:
     debug:
       m_Flags: 0
   m_NavMeshData: {fileID: 0}
---- !u!1 &724775649
+--- !u!1 &1314584326
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -127,9 +127,9 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 724775652}
-  - component: {fileID: 724775651}
-  - component: {fileID: 724775650}
+  - component: {fileID: 1314584329}
+  - component: {fileID: 1314584328}
+  - component: {fileID: 1314584327}
   m_Layer: 0
   m_Name: Bootstrap
   m_TagString: Untagged
@@ -137,38 +137,38 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &724775650
+--- !u!114 &1314584327
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 724775649}
+  m_GameObject: {fileID: 1314584326}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 8ec5b0aa7caf64f41b20cde7dfb3f355, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
   nextSceneName: MainMenu
---- !u!114 &724775651
+--- !u!114 &1314584328
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 724775649}
+  m_GameObject: {fileID: 1314584326}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: a5db86b1ecaca0445a76221e84be8f7a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
---- !u!4 &724775652
+--- !u!4 &1314584329
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 724775649}
+  m_GameObject: {fileID: 1314584326}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -181,4 +181,4 @@ Transform:
 SceneRoots:
   m_ObjectHideFlags: 0
   m_Roots:
-  - {fileID: 724775652}
+  - {fileID: 1314584329}

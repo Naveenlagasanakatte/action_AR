@@ -4,6 +4,8 @@
   "references": [
     "LightWars.Core",
     "LightWars.Platform",
+    "LightWars.Combat",
+    "LightWars.UI",
     "UnityEngine.TestRunner",
     "UnityEditor.TestRunner"
   ],
