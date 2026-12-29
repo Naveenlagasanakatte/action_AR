@@ -4,9 +4,22 @@
 EditorBuildSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 2
-  m_Scenes: []
+  m_Scenes:
+  - enabled: 1
+    path: Assets/Scenes/Bootstrap.unity
+    guid: 16ca121d0682fd5459d67b3cc9886a2b
+  - enabled: 1
+    path: Assets/Scenes/MainMenu.unity
+    guid: 93f7e1886a8a0b447bd2ec8d3ea44229
+  - enabled: 1
+    path: Assets/Scenes/SoloArena.unity
+    guid: 687ce5e7e3b4ccd40922a12bc07441d3
+  - enabled: 1
+    path: Assets/Scenes/Results.unity
+    guid: b0e8e9cb4d210ea4dad84a3f1600f457
   m_configObjects:
     UnityEditor.XR.ARCore.ARCoreSettings: {fileID: 11400000, guid: e27d700141a1a1c46b155777f6353beb, type: 2}
     UnityEditor.XR.ARKit.ARKitSettings: {fileID: 11400000, guid: 1a26f1f3f073e4b4d90b9f6774bc3f5a, type: 2}
     com.unity.xr.arfoundation.simulation_settings: {fileID: 11400000, guid: 159001f5e93578a48b2026489f3484e7, type: 2}
+    com.unity.xr.management.loader_settings: {fileID: 11400000, guid: 41e9fc16912a57c4a9472a61c99c3afd, type: 2}
   m_UseUCBPForAssetBundles: 0
