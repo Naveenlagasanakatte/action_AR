@@ -6,11 +6,11 @@ import (
 )
 
 const (
-	Magic         uint16 = 0x4C57
-	Version       uint8  = 1
-	HeaderSize           = 23
-	MaxDatagram          = 1200
-	FlagReliable  uint8  = 1 << 0
+	Magic        uint16 = 0x4C57
+	Version      uint8  = 1
+	HeaderSize          = 23
+	MaxDatagram         = 1200
+	FlagReliable uint8  = 1 << 0
 )
 
 type MsgType uint8

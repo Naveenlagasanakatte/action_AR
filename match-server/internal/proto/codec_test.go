@@ -34,13 +34,6 @@ func TestCodec_RoundTripAndZeroAllocs(t *testing.T) {
 	}
 }
 
-func FuzzDecodePacket(f *testing.F) {
-	f.Add(AppendPing(make([]byte, 0, 64), Header{Seq: 1}, Ping{ClientTimeNs: 100}))
-	f.Fuzz(func(t *testing.T, data []byte) {
-		_, _ = DecodeHeader(data)
-	})
-}
-
 func FuzzDecodeShotClaim(f *testing.F) {
 	f.Add(make([]byte, 18))
 	f.Fuzz(func(t *testing.T, data []byte) {

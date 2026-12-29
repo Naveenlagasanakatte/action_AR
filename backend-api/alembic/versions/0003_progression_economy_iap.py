@@ -1,7 +1,8 @@
 """Phase 10 progression, economy, leaderboards, and IAP tables."""
 import sqlalchemy as sa
-from alembic import op
 from sqlalchemy.dialects import postgresql
+
+from alembic import op
 
 revision = "0003_progression_economy_iap"
 down_revision = "0002_seed_weapons"

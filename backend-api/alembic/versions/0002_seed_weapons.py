@@ -3,6 +3,7 @@ import json
 import pathlib
 
 import sqlalchemy as sa
+
 from alembic import op
 
 revision = "0002_seed_weapons"
@@ -33,7 +34,7 @@ def upgrade() -> None:
             fire_rate_ms,
             mag_size,
             reload_ms,
-            unlock_level,
+            unlock_level
         )
         VALUES (:weaponId, :displayName, :damage, :fireRateMs, :magSize, :reloadMs, :unlockLevel)
         ON CONFLICT (weapon_id) DO UPDATE SET
