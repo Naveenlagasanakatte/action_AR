@@ -24,7 +24,7 @@ namespace LightWars.AR
 
         public bool TryAcquireSharedOrigin(string roomCode, out Pose originPose, out string statusMessage)
         {
-            Camera cam = Camera.main;
+            UnityEngine.Camera cam = UnityEngine.Camera.main;
             Vector3 pos = cam != null ? new Vector3(cam.transform.position.x, 0f, cam.transform.position.z) : Vector3.zero;
             float yaw = cam != null ? cam.transform.eulerAngles.y : 0f;
             originPose = new Pose(pos, Quaternion.Euler(0f, yaw, 0f));
@@ -56,14 +56,14 @@ namespace LightWars.AR
 
         private void Awake()
         {
-            _bus = ServiceLocator.Get<EventBus>();
+            _bus = Bootstrap.Services?.Get<EventBus>();
             _backend = new HostOriginFallbackProvider();
-            ServiceLocator.Register<ISharedAnchorProvider>(this);
+            Bootstrap.Services?.Register<ISharedAnchorProvider>(this);
         }
 
         private void OnDestroy()
         {
-            ServiceLocator.Unregister<ISharedAnchorProvider>();
+            Bootstrap.Services?.Unregister<ISharedAnchorProvider>();
         }
 
         public void SetBackend(ICloudAnchorBackend backend, bool isFallback)

@@ -17,7 +17,7 @@ namespace LightWars.UI
 
         private void Awake()
         {
-            ServiceLocator.TryGet<INavigationService>(out _nav);
+            Bootstrap.Services?.TryGet<INavigationService>(out _nav);
         }
 
         private void OnEnable()

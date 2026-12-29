@@ -1,6 +1,7 @@
 {
   "dependencies": {
     "com.unity.inputsystem": "1.11.2",
+    "com.unity.modules.audio": "1.0.0",
     "com.unity.render-pipelines.universal": "17.0.3",
     "com.unity.sentis": "2.1.2",
     "com.unity.test-framework": "1.4.5",

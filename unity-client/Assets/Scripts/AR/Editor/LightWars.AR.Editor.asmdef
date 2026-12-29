@@ -5,6 +5,7 @@
     "LightWars.Core",
     "LightWars.AR",
     "Unity.XR.ARFoundation",
+    "Unity.XR.ARSubsystems",
     "Unity.XR.CoreUtils"
   ],
   "includePlatforms": [

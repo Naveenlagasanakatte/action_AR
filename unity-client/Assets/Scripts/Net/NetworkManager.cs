@@ -35,8 +35,8 @@ namespace LightWars.Net
 
         private void Awake()
         {
-            _bus = ServiceLocator.Get<EventBus>();
-            _time = ServiceLocator.TryGet<ITimeSource>(out var t) ? t : new UnityTimeSource();
+            _bus = Bootstrap.Services?.Get<EventBus>();
+            _time = Bootstrap.Services != null && Bootstrap.Services.TryGet<ITimeSource>(out var t) ? t : new UnityTimeSource();
 
             var tokenStore = new SecureTokenStore();
             ApiClient = new HttpApiClient(backendBaseUrl, tokenStore, null, _time);
@@ -51,17 +51,17 @@ namespace LightWars.Net
                 Synchronizer,
                 dispatcher);
 
-            ServiceLocator.Register<IRemotePlayerPoseSource>(Synchronizer);
-            ServiceLocator.Register<ILobbyGateway>(this);
+            Bootstrap.Services?.Register<IRemotePlayerPoseSource>(Synchronizer);
+            Bootstrap.Services?.Register<ILobbyGateway>(this);
         }
 
         private void Start()
         {
-            ServiceLocator.TryGet<ISharedAnchorProvider>(out _anchorProvider);
+            Bootstrap.Services?.TryGet<ISharedAnchorProvider>(out _anchorProvider);
             _arCamera = Camera.main;
 
-            IHitResolver hitResolver = ServiceLocator.TryGet<IHitResolver>(out var hr) ? hr : null;
-            ITargetAttributor attributor = ServiceLocator.TryGet<ITargetAttributor>(out var attr)
+            IHitResolver hitResolver = Bootstrap.Services != null && Bootstrap.Services.TryGet<IHitResolver>(out var hr) ? hr : null;
+            ITargetAttributor attributor = Bootstrap.Services != null && Bootstrap.Services.TryGet<ITargetAttributor>(out var attr)
                 ? attr
                 : new DefaultUnknownTargetAttributor();
 
@@ -90,8 +90,8 @@ namespace LightWars.Net
         private void OnDestroy()
         {
             Connection?.Disconnect(DisconnectReason.UserLeft);
-            ServiceLocator.Unregister<IRemotePlayerPoseSource>();
-            ServiceLocator.Unregister<ILobbyGateway>();
+            Bootstrap.Services?.Unregister<IRemotePlayerPoseSource>();
+            Bootstrap.Services?.Unregister<ILobbyGateway>();
         }
 
         public string BackendBaseUrl => backendBaseUrl;

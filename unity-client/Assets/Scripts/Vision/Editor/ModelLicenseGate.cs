@@ -16,7 +16,7 @@ namespace LightWars.Vision.Editor
     {
         public int callbackOrder => 0;
 
-        private static readonly string[] LicenseDenylist = { "AGPL", "GPL", "CC-NC", "NONCOMMERCIAL", "RESEARCH" };
+        private static readonly string[] LicenseDenylist = { "AGPL", "GPL", "CC-NC", "CC-BY-NC", "-NC", "NONCOMMERCIAL", "RESEARCH" };
 
         public void OnPreprocessBuild(BuildReport report)
         {

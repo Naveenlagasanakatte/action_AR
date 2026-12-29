@@ -20,8 +20,8 @@ namespace LightWars.UI
 
         private void Awake()
         {
-            ServiceLocator.TryGet<ISettingsService>(out _settings);
-            ServiceLocator.TryGet<INavigationService>(out _nav);
+            Bootstrap.Services?.TryGet<ISettingsService>(out _settings);
+            Bootstrap.Services?.TryGet<INavigationService>(out _nav);
             if (versionText != null)
             {
                 versionText.text = $"Light Wars AR v{Application.version}";

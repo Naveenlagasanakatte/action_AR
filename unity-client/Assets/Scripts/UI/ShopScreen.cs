@@ -13,8 +13,8 @@ namespace LightWars.UI
 
         private void Awake()
         {
-            _bus = ServiceLocator.Get<EventBus>();
-            ServiceLocator.TryGet<IIapService>(out _iap);
+            _bus = Bootstrap.Services?.Get<EventBus>();
+            Bootstrap.Services?.TryGet<IIapService>(out _iap);
         }
 
         private void OnEnable()

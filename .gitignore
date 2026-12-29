@@ -8,6 +8,8 @@ unity-client/[Ll]ogs/
 unity-client/[Uu]ser[Ss]ettings/
 unity-client/[Mm]emoryCaptures/
 unity-client/Assets/AssetStoreTools/
+unity-client/Assets/XR/UserSimulationSettings/
+unity-client/Assets/XR/UserSimulationSettings.meta
 *.csproj
 *.unityproj
 *.sln

@@ -93,7 +93,7 @@ namespace LightWars.Meta
 
         private static void ApplyToRuntimeSystems(in SettingsData s)
         {
-            if (ServiceLocator.TryGet<IHapticsService>(out var haptics))
+            if (Bootstrap.Services != null && Bootstrap.Services.TryGet<IHapticsService>(out var haptics))
             {
                 haptics.Enabled = s.HapticsEnabled;
             }

@@ -16,9 +16,9 @@ namespace LightWars.UI
 
         private void Awake()
         {
-            _bus = ServiceLocator.Get<EventBus>();
-            ServiceLocator.TryGet<INavigationService>(out _nav);
-            ServiceLocator.TryGet<IEconomyGateway>(out _economy);
+            _bus = Bootstrap.Services?.Get<EventBus>();
+            Bootstrap.Services?.TryGet<INavigationService>(out _nav);
+            Bootstrap.Services?.TryGet<IEconomyGateway>(out _economy);
         }
 
         private void OnEnable()

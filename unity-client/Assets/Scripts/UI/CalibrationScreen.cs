@@ -19,8 +19,8 @@ namespace LightWars.UI
 
         private void Awake()
         {
-            _bus = ServiceLocator.Get<EventBus>();
-            ServiceLocator.TryGet<ISharedAnchorProvider>(out _anchor);
+            _bus = Bootstrap.Services?.Get<EventBus>();
+            Bootstrap.Services?.TryGet<ISharedAnchorProvider>(out _anchor);
         }
 
         private void OnEnable()

@@ -20,8 +20,8 @@ namespace LightWars.UI
 
         private void Awake()
         {
-            ServiceLocator.TryGet<INavigationService>(out _nav);
-            ServiceLocator.TryGet<ILocalizationService>(out _loc);
+            Bootstrap.Services?.TryGet<INavigationService>(out _nav);
+            Bootstrap.Services?.TryGet<ILocalizationService>(out _loc);
         }
 
         private void OnEnable()

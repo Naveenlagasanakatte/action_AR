@@ -15,9 +15,9 @@ namespace LightWars.UI
 
         private void Awake()
         {
-            _bus = ServiceLocator.Get<EventBus>();
-            ServiceLocator.TryGet<ILobbyGateway>(out _lobby);
-            ServiceLocator.TryGet<INavigationService>(out _nav);
+            _bus = Bootstrap.Services?.Get<EventBus>();
+            Bootstrap.Services?.TryGet<ILobbyGateway>(out _lobby);
+            Bootstrap.Services?.TryGet<INavigationService>(out _nav);
             if (retryButton != null) retryButton.gameObject.SetActive(false);
         }
 

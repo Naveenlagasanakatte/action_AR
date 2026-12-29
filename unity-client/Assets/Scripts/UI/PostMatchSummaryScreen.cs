@@ -16,7 +16,7 @@ namespace LightWars.UI
 
         private void Awake()
         {
-            _bus = ServiceLocator.Get<EventBus>();
+            _bus = Bootstrap.Services?.Get<EventBus>();
             if (panelRoot != null) panelRoot.SetActive(false);
         }
 

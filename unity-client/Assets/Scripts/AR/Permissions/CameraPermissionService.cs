@@ -17,7 +17,9 @@ namespace LightWars.AR.Permissions
 
     public sealed class UnityCameraPermissionProvider : ICameraPermissionProvider
     {
+#if UNITY_ANDROID || UNITY_IOS
         private bool _requestedOnce;
+#endif
 
         public PermissionState GetCameraPermissionState()
         {
@@ -40,7 +42,9 @@ namespace LightWars.AR.Permissions
 
         public void RequestCameraPermission(Action<PermissionState> onCompleted)
         {
+#if UNITY_ANDROID || UNITY_IOS
             _requestedOnce = true;
+#endif
 #if UNITY_ANDROID
             var callbacks = new PermissionCallbacks();
             callbacks.PermissionGranted += _ => onCompleted?.Invoke(PermissionState.Granted);

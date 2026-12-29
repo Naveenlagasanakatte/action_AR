@@ -73,7 +73,7 @@ namespace LightWars.Net
             }
             catch (Exception ex)
             {
-                Log.Warn("Auth", $"Android Keystore store unavailable: {ex.GetType().Name}");
+                Log.Warning("Auth", $"Android Keystore store unavailable: {ex.GetType().Name}");
             }
         }
 

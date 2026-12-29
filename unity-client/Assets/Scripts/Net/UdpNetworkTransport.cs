@@ -88,7 +88,7 @@ namespace LightWars.Net
             }
             catch (Exception ex)
             {
-                Log.Warn("Net", $"UDP send error: {ex.Message}");
+                Log.Warning("Net", $"UDP send error: {ex.Message}");
                 return false;
             }
         }
@@ -113,7 +113,7 @@ namespace LightWars.Net
             }
             catch (Exception ex)
             {
-                Log.Warn("Net", $"UDP receive error: {ex.Message}");
+                Log.Warning("Net", $"UDP receive error: {ex.Message}");
                 return false;
             }
         }

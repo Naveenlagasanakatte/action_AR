@@ -14,8 +14,8 @@ namespace LightWars.UI
 
         private void Awake()
         {
-            ServiceLocator.TryGet<INavigationService>(out _nav);
-            ServiceLocator.TryGet<ILobbyGateway>(out _lobby);
+            Bootstrap.Services?.TryGet<INavigationService>(out _nav);
+            Bootstrap.Services?.TryGet<ILobbyGateway>(out _lobby);
         }
 
         public void OnSelectSolo()

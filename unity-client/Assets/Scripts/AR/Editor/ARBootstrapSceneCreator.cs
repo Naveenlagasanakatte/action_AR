@@ -40,7 +40,7 @@ namespace LightWars.AR.Editor
             var camGo = new GameObject("Main Camera");
             camGo.tag = "MainCamera";
             camGo.transform.SetParent(cameraOffset.transform, false);
-            var cam = camGo.AddComponent<Camera>();
+            var cam = camGo.AddComponent<UnityEngine.Camera>();
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = Color.black;
             cam.nearClipPlane = 0.05f;

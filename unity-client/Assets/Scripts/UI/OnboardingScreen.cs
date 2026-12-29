@@ -42,8 +42,8 @@ namespace LightWars.UI
 
         private void Awake()
         {
-            _bus = ServiceLocator.Get<EventBus>();
-            ServiceLocator.TryGet<INavigationService>(out _nav);
+            _bus = Bootstrap.Services?.Get<EventBus>();
+            Bootstrap.Services?.TryGet<INavigationService>(out _nav);
         }
 
         private void OnEnable()

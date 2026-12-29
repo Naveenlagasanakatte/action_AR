@@ -31,10 +31,12 @@ namespace LightWars.Net
 
         public void DispatchDamage(in ProtoDamageEvent dmg, byte localSlot)
         {
+            // Protocol v1 wire HitZone: 0=None, 1=Body, 2=Head (distinct from Unity HitZone enum ordinals).
+            HitZone zone = dmg.HitZone == 2 ? HitZone.HeadCore : HitZone.Body;
             var evt = new ServerDamageEvent(
                 dmg.ShooterId,
                 dmg.TargetId,
-                (HitZone)dmg.HitZone,
+                zone,
                 dmg.Damage,
                 dmg.RemainingHp,
                 dmg.RemainingShield,
@@ -43,7 +45,7 @@ namespace LightWars.Net
 
             if (dmg.ShooterId == localSlot && dmg.TargetId != localSlot)
             {
-                _bus.Publish(new HitConfirmedEvent((HitZone)dmg.HitZone == HitZone.Head));
+                _bus.Publish(new HitConfirmedEvent(zone == HitZone.HeadCore));
             }
             if (dmg.TargetId == localSlot && dmg.Killed != 0)
             {
