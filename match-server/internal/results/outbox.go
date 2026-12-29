@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/lightwars/lightwars/match-server/internal/sim"
@@ -54,7 +55,20 @@ type Poster struct {
 	MaxAttempts int
 	BaseBackoff time.Duration
 	MaxBackoff  time.Duration
+	persistMu   sync.Mutex
 }
+
+// PermanentError signals a non-retryable 4xx backend rejection whose outbox entry
+// has been preserved under *.rejected for operator inspection and recovery.
+type PermanentError struct {
+	MatchID      string
+	StatusCode   int
+	RejectedPath string
+	Err          error
+}
+
+func (e *PermanentError) Error() string { return e.Err.Error() }
+func (e *PermanentError) Unwrap() error { return e.Err }
 
 // SignHMAC computes hex(HMAC-SHA256(serviceKey, "<timestamp>.<rawBody>")).
 func SignHMAC(serviceKey, timestampStr string, rawBody []byte) string {
@@ -194,8 +208,9 @@ func (r MatchResult) Validate() error {
 	return nil
 }
 
-// Persist atomically writes res to OutboxDir/<matchID>.json via temp file + fsync + rename.
-// If the outbox file already exists, it preserves the existing entry and returns its bytes
+// Persist atomically writes res to OutboxDir/<matchID>.json via temp file + fsync + close +
+// no-overwrite link (with rename fallback) + parent-directory sync on POSIX.
+// If the destination file already exists, it preserves the existing entry and returns its bytes
 // without overwriting (preventing duplicate logical results).
 func (p *Poster) Persist(res MatchResult) (string, []byte, error) {
 	if err := res.Validate(); err != nil {
@@ -208,6 +223,10 @@ func (p *Poster) Persist(res MatchResult) (string, []byte, error) {
 	if p.OutboxDir == "" {
 		return "", raw, nil
 	}
+
+	p.persistMu.Lock()
+	defer p.persistMu.Unlock()
+
 	if err := os.MkdirAll(p.OutboxDir, 0755); err != nil {
 		return "", nil, fmt.Errorf("mkdir outbox: %w", err)
 	}
@@ -238,25 +257,85 @@ func (p *Poster) Persist(res MatchResult) (string, []byte, error) {
 		_ = os.Remove(tmpPath)
 		return "", nil, fmt.Errorf("close temp outbox file: %w", err)
 	}
-	if err := os.Rename(tmpPath, finalPath); err != nil {
-		_ = os.Remove(tmpPath)
-		if existing, rerr := os.ReadFile(finalPath); rerr == nil {
-			return finalPath, existing, nil
+
+	// Prefer atomic no-overwrite hard link so concurrent writers cannot clobber
+	// an existing result on Linux (where rename(2) replaces existing targets).
+	if err := os.Link(tmpPath, finalPath); err != nil {
+		if errors.Is(err, os.ErrExist) {
+			_ = os.Remove(tmpPath)
+			if existing, rerr := os.ReadFile(finalPath); rerr == nil {
+				return finalPath, existing, nil
+			}
+			return "", nil, fmt.Errorf("existing outbox file unreadable: %w", err)
 		}
-		return "", nil, fmt.Errorf("rename outbox file: %w", err)
+		// Fallback to rename when hard links are unsupported on the target filesystem.
+		if rerr := os.Rename(tmpPath, finalPath); rerr != nil {
+			_ = os.Remove(tmpPath)
+			if existing, eerr := os.ReadFile(finalPath); eerr == nil {
+				return finalPath, existing, nil
+			}
+			return "", nil, fmt.Errorf("persist outbox file: %w", rerr)
+		}
+	} else {
+		_ = os.Remove(tmpPath)
 	}
+
+	// Flush parent directory metadata where supported (POSIX).
+	// Ignore dir-sync errors only after finalPath is already in place so the
+	// caller never treats an already-persisted result as lost.
+	_ = syncDir(p.OutboxDir)
 	return finalPath, raw, nil
 }
 
+// moveToRejected moves a permanently rejected 4xx outbox entry aside without
+// overwriting any prior rejected file and writes a non-secret .reason sidecar.
+// Operator recovery: inspect *.rejected + *.rejected.reason, fix the root cause
+// (never mutate accepted DB records blindly), and rename back to <matchID>.json
+// before triggering ReplayOutbox or restarting the server.
+func (p *Poster) moveToRejected(outboxFile string, status int, reason string) string {
+	if outboxFile == "" {
+		return ""
+	}
+	rejPath := outboxFile + ".rejected"
+	if _, err := os.Stat(rejPath); err == nil {
+		rejPath = fmt.Sprintf("%s.%d.rejected", outboxFile, p.now().UnixNano())
+	}
+	if err := os.Rename(outboxFile, rejPath); err != nil {
+		return ""
+	}
+	_ = syncDir(filepath.Dir(rejPath))
+	meta := fmt.Sprintf(
+		"timestamp=%s\nstatus=%d\nreason=%s\n",
+		p.now().UTC().Format(time.RFC3339),
+		status,
+		reason,
+	)
+	_ = os.WriteFile(rejPath+".reason", []byte(meta), 0644)
+	return rejPath
+}
+
 // DeliverPersisted posts an already-persisted raw payload and removes outboxFile only on 2xx.
+// Non-retryable 4xx rejections are moved to *.rejected (with a *.reason sidecar) so they are
+// never silently discarded and never retried indefinitely on restart.
 func (p *Poster) DeliverPersisted(ctx context.Context, matchID string, raw []byte, outboxFile string) error {
-	if err := p.postWithRetry(ctx, matchID, raw); err != nil {
+	status, err := p.postWithRetry(ctx, matchID, raw)
+	if err != nil {
+		if status >= 400 && status < 500 && !isRetryableStatus(status) {
+			rejPath := p.moveToRejected(outboxFile, status, err.Error())
+			return &PermanentError{
+				MatchID:      matchID,
+				StatusCode:   status,
+				RejectedPath: rejPath,
+				Err:          err,
+			}
+		}
 		return err
 	}
 	if outboxFile != "" {
 		if err := os.Remove(outboxFile); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return fmt.Errorf("remove delivered outbox file: %w", err)
 		}
+		_ = syncDir(filepath.Dir(outboxFile))
 	}
 	return nil
 }
@@ -319,7 +398,7 @@ func isRetryableStatus(status int) bool {
 		status >= 500
 }
 
-func (p *Poster) postWithRetry(ctx context.Context, matchID string, raw []byte) error {
+func (p *Poster) postWithRetry(ctx context.Context, matchID string, raw []byte) (int, error) {
 	client := p.HTTP
 	if client == nil {
 		client = &http.Client{Timeout: 5 * time.Second}
@@ -327,7 +406,10 @@ func (p *Poster) postWithRetry(ctx context.Context, matchID string, raw []byte) 
 	attempts := p.maxAttempts()
 	backoff := p.baseBackoff()
 	maxBackoff := p.maxBackoff()
-	var lastErr error
+	var (
+		lastErr    error
+		lastStatus int
+	)
 
 	for attempt := 0; attempt < attempts; attempt++ {
 		// Always regenerate timestamp and HMAC signature per attempt so retries stay valid.
@@ -340,7 +422,7 @@ func (p *Poster) postWithRetry(ctx context.Context, matchID string, raw []byte) 
 			bytes.NewReader(raw),
 		)
 		if err != nil {
-			return err
+			return 0, err
 		}
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("X-Service-Id", p.ServiceID)
@@ -350,15 +432,17 @@ func (p *Poster) postWithRetry(ctx context.Context, matchID string, raw []byte) 
 		resp, err := client.Do(req)
 		if err == nil {
 			status := resp.StatusCode
+			lastStatus = status
 			_ = resp.Body.Close()
 			if status >= 200 && status < 300 {
-				return nil
+				return status, nil
 			}
 			lastErr = fmt.Errorf("backend returned HTTP %d for match %s", status, matchID)
 			if !isRetryableStatus(status) {
-				return lastErr
+				return status, lastErr
 			}
 		} else {
+			lastStatus = 0
 			lastErr = err
 		}
 
@@ -369,7 +453,7 @@ func (p *Poster) postWithRetry(ctx context.Context, matchID string, raw []byte) 
 		select {
 		case <-ctx.Done():
 			timer.Stop()
-			return ctx.Err()
+			return lastStatus, ctx.Err()
 		case <-timer.C:
 		}
 		if backoff < maxBackoff {
@@ -379,5 +463,5 @@ func (p *Poster) postWithRetry(ctx context.Context, matchID string, raw []byte) 
 			}
 		}
 	}
-	return fmt.Errorf("failed posting result for match %s after %d attempts: %w", matchID, attempts, lastErr)
+	return lastStatus, fmt.Errorf("failed posting result for match %s after %d attempts: %w", matchID, attempts, lastErr)
 }

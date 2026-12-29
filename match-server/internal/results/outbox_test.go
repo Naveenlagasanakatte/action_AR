@@ -183,7 +183,9 @@ func TestOutbox_AtomicPersistDuplicateAndReplay(t *testing.T) {
 
 func TestOutbox_FailureRetainsFileAndConfigEnv(t *testing.T) {
 	dir := t.TempDir()
+	var hits atomic.Int64
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
 		w.WriteHeader(http.StatusBadRequest) // non-retryable 4xx
 	}))
 	defer srv.Close()
@@ -205,8 +207,55 @@ func TestOutbox_FailureRetainsFileAndConfigEnv(t *testing.T) {
 	if err := p.EnqueueAndSend(context.Background(), res, time.Now()); err == nil {
 		t.Fatal("expected error on HTTP 400")
 	}
-	if _, err := os.Stat(filepath.Join(dir, "m-fail-1.json")); err != nil {
-		t.Fatalf("expected failed outbox file retained: %v", err)
+	if hits.Load() != 1 {
+		t.Fatalf("permanent 400 must not retry, got %d hits", hits.Load())
+	}
+	rejPath := filepath.Join(dir, "m-fail-1.json.rejected")
+	if _, err := os.Stat(rejPath); err != nil {
+		t.Fatalf("expected permanently rejected entry preserved at %s: %v", rejPath, err)
+	}
+	if _, err := os.Stat(rejPath + ".reason"); err != nil {
+		t.Fatalf("expected .reason sidecar preserved: %v", err)
+	}
+	// ReplayOutbox must not automatically retry *.rejected indefinitely.
+	sent, failed, quarantined := p.ReplayOutbox(context.Background())
+	if sent != 0 || failed != 0 || quarantined != 0 || hits.Load() != 1 {
+		t.Fatalf("ReplayOutbox retried rejected file: sent=%d failed=%d quarantined=%d hits=%d",
+			sent, failed, quarantined, hits.Load())
+	}
+
+	// Second rejection for same matchID must NOT overwrite the first *.rejected file.
+	if err := p.EnqueueAndSend(context.Background(), res, time.Now()); err == nil {
+		t.Fatal("expected error on second HTTP 400")
+	}
+	entries, _ := os.ReadDir(dir)
+	rejCount := 0
+	for _, e := range entries {
+		if strings.HasSuffix(e.Name(), ".rejected") {
+			rejCount++
+		}
+		if strings.HasSuffix(e.Name(), ".tmp") {
+			t.Fatalf("leftover temp file found: %s", e.Name())
+		}
+	}
+	if rejCount != 2 {
+		t.Fatalf("expected 2 distinct *.rejected files without overwrite, got %d", rejCount)
+	}
+
+	// Destination collision (directory at target) fails safely and cleans up temp file.
+	collideDir := t.TempDir()
+	_ = os.Mkdir(filepath.Join(collideDir, "m-collide.json"), 0755)
+	pc := &Poster{OutboxDir: collideDir}
+	resCol := res
+	resCol.MatchID = "m-collide"
+	if _, _, err := pc.Persist(resCol); err == nil {
+		t.Fatal("expected error when destination path is a directory")
+	}
+	colEntries, _ := os.ReadDir(collideDir)
+	for _, e := range colEntries {
+		if strings.HasSuffix(e.Name(), ".tmp") {
+			t.Fatalf("leftover temp file after collision failure: %s", e.Name())
+		}
 	}
 
 	t.Setenv("OUTBOX_DIR", dir)

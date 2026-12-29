@@ -311,6 +311,13 @@ func (s *matchServer) onRoomEnded(mid string, runner *room.Runner, ended *sim.Ro
 			postCtx, cancel := context.WithTimeout(context.Background(), s.cfg.DrainTimeout)
 			defer cancel()
 			if err := s.poster.DeliverPersisted(postCtx, mid, raw, outboxPath); err != nil {
+				var permErr *results.PermanentError
+				if errors.As(err, &permErr) {
+					s.metrics.ResultsRejected.Add(1)
+					slog.Error("match result permanently rejected; preserved for recovery",
+						"match_id", mid, "status", permErr.StatusCode, "rejected_path", permErr.RejectedPath)
+					return
+				}
 				s.metrics.ResultsFailed.Add(1)
 				slog.Warn("match result retained in outbox", "match_id", mid, "err", err)
 				return

@@ -62,4 +62,20 @@ func TestWinner_TeamsAndFFAAndIdempotency(t *testing.T) {
 	if ffa.WinnerTeam != "" {
 		t.Fatalf("expected empty winner_team for FFA, got %q", ffa.WinnerTeam)
 	}
+
+	// Team total kills wins even when losing team has highest individual killer (2+2=4 > 3).
+	teamSum := NewRoomStateAt("m-sum", "teams", 4, cfg, 1, 1000)
+	teamSum.Phase = PhasePlaying
+	teamSum.AddOrReconnectPlayer("r1", "red", []uint8{0}, 1000)
+	teamSum.AddOrReconnectPlayer("r2", "red", []uint8{0}, 1000)
+	teamSum.AddOrReconnectPlayer("b1", "blue", []uint8{0}, 1000)
+	teamSum.AddOrReconnectPlayer("b2", "blue", []uint8{0}, 1000)
+	teamSum.Players[0].Kills = 2
+	teamSum.Players[1].Kills = 2
+	teamSum.Players[2].Kills = 3
+	teamSum.Players[3].Kills = 0
+	teamSum.finishMatch(9000)
+	if teamSum.WinnerTeam != "red" {
+		t.Fatalf("expected red team total (4 > 3) to win, got %q", teamSum.WinnerTeam)
+	}
 }
