@@ -463,6 +463,240 @@
         ]
       }
     },
+    "/v1/me/profile": {
+      "get": {
+        "tags": [
+          "Player"
+        ],
+        "summary": "Get full player profile, progression, inventory, and stats",
+        "operationId": "get_profile_v1_me_profile_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Get Profile V1 Me Profile Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/v1/me/inventory": {
+      "get": {
+        "tags": [
+          "Player"
+        ],
+        "summary": "Get player's owned weapons, tacticals, and skins",
+        "operationId": "get_inventory_v1_me_inventory_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Get Inventory V1 Me Inventory Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/v1/me/rewards": {
+      "get": {
+        "tags": [
+          "Player"
+        ],
+        "summary": "List player progression and match rewards",
+        "operationId": "list_rewards_v1_me_rewards_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response List Rewards V1 Me Rewards Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/v1/me/rewards/claim": {
+      "post": {
+        "tags": [
+          "Player"
+        ],
+        "summary": "Claim a pending reward idempotently",
+        "operationId": "claim_reward_v1_me_rewards_claim_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClaimRewardRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Claim Reward V1 Me Rewards Claim Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/v1/me/loadouts": {
+      "get": {
+        "tags": [
+          "Player"
+        ],
+        "summary": "Get all 3 player loadout slots",
+        "operationId": "list_loadouts_v1_me_loadouts_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response List Loadouts V1 Me Loadouts Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/v1/me/loadouts/current": {
+      "get": {
+        "tags": [
+          "Player"
+        ],
+        "summary": "Get active loadout",
+        "operationId": "get_current_loadout_v1_me_loadouts_current_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Get Current Loadout V1 Me Loadouts Current Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Player"
+        ],
+        "summary": "Update active loadout with ownership validation",
+        "operationId": "put_current_loadout_v1_me_loadouts_current_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutLoadoutRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Put Current Loadout V1 Me Loadouts Current Put"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/v1/me/loadouts/{slot}": {
       "get": {
         "tags": [
@@ -581,7 +815,58 @@
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "title": "Response List Weapons V1 Weapons Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/weapons/{weapon_id}/unlock": {
+      "post": {
+        "tags": [
+          "Weapons"
+        ],
+        "summary": "Unlock a weapon via player level or soft currency",
+        "operationId": "unlock_weapon_v1_weapons__weapon_id__unlock_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "weapon_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Weapon Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Unlock Weapon V1 Weapons  Weapon Id  Unlock Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
               }
             }
           }
@@ -977,7 +1262,9 @@
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "title": "Response Get Qr V1 Rooms  Code  Qr Get"
+                }
               }
             }
           },
@@ -1086,10 +1373,346 @@
           }
         }
       }
+    },
+    "/v1/leaderboards/global": {
+      "get": {
+        "tags": [
+          "Leaderboards"
+        ],
+        "summary": "Get global leaderboard",
+        "operationId": "get_global_v1_leaderboards_global_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Global V1 Leaderboards Global Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/leaderboards/daily": {
+      "get": {
+        "tags": [
+          "Leaderboards"
+        ],
+        "summary": "Get UTC daily leaderboard",
+        "operationId": "get_daily_v1_leaderboards_daily_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Daily V1 Leaderboards Daily Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/leaderboards/weekly": {
+      "get": {
+        "tags": [
+          "Leaderboards"
+        ],
+        "summary": "Get UTC ISO-week leaderboard",
+        "operationId": "get_weekly_v1_leaderboards_weekly_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Weekly V1 Leaderboards Weekly Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/leaderboards/me": {
+      "get": {
+        "tags": [
+          "Leaderboards"
+        ],
+        "summary": "Get current player's ranks across leaderboards",
+        "operationId": "get_my_ranks_v1_leaderboards_me_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Get My Ranks V1 Leaderboards Me Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/v1/iap/products": {
+      "get": {
+        "tags": [
+          "In-App Purchases"
+        ],
+        "summary": "List cosmetic-only IAP products",
+        "operationId": "list_products_v1_iap_products_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response List Products V1 Iap Products Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/iap/verify": {
+      "post": {
+        "tags": [
+          "In-App Purchases"
+        ],
+        "summary": "Verify store receipt and grant entitlement idempotently",
+        "operationId": "verify_purchase_v1_iap_verify_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyPurchaseRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Verify Purchase V1 Iap Verify Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/v1/iap/restore": {
+      "post": {
+        "tags": [
+          "In-App Purchases"
+        ],
+        "summary": "Restore previous store purchases",
+        "operationId": "restore_purchases_v1_iap_restore_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestorePurchasesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Restore Purchases V1 Iap Restore Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
     }
   },
   "components": {
     "schemas": {
+      "ClaimRewardRequest": {
+        "properties": {
+          "reward_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Reward Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "reward_id"
+        ],
+        "title": "ClaimRewardRequest"
+      },
       "CreateRoomRequest": {
         "properties": {
           "mode": {
@@ -1264,6 +1887,65 @@
         ],
         "title": "RefreshRequest"
       },
+      "RestorePurchaseItem": {
+        "properties": {
+          "product_id": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Product Id"
+          },
+          "store_transaction_id": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Store Transaction Id"
+          },
+          "receipt_or_token": {
+            "type": "string",
+            "maxLength": 8192,
+            "minLength": 1,
+            "title": "Receipt Or Token"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "product_id",
+          "store_transaction_id",
+          "receipt_or_token"
+        ],
+        "title": "RestorePurchaseItem"
+      },
+      "RestorePurchasesRequest": {
+        "properties": {
+          "platform": {
+            "type": "string",
+            "enum": [
+              "apple",
+              "google",
+              "sandbox"
+            ],
+            "title": "Platform"
+          },
+          "receipts": {
+            "items": {
+              "$ref": "#/components/schemas/RestorePurchaseItem"
+            },
+            "type": "array",
+            "maxItems": 32,
+            "minItems": 1,
+            "title": "Receipts"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "platform",
+          "receipts"
+        ],
+        "title": "RestorePurchasesRequest"
+      },
       "SoloCompleteRequest": {
         "properties": {
           "wave_reached": {
@@ -1363,6 +2045,46 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "VerifyPurchaseRequest": {
+        "properties": {
+          "platform": {
+            "type": "string",
+            "enum": [
+              "apple",
+              "google",
+              "sandbox"
+            ],
+            "title": "Platform"
+          },
+          "product_id": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Product Id"
+          },
+          "store_transaction_id": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Store Transaction Id"
+          },
+          "receipt_or_token": {
+            "type": "string",
+            "maxLength": 8192,
+            "minLength": 1,
+            "title": "Receipt Or Token"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "platform",
+          "product_id",
+          "store_transaction_id",
+          "receipt_or_token"
+        ],
+        "title": "VerifyPurchaseRequest"
       }
     },
     "securitySchemes": {
