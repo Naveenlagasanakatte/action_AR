@@ -416,7 +416,34 @@ func (r *RoomState) finishMatch(nowMs int64) {
 		return
 	}
 	r.EndedAtMs = nowMs
+	r.WinnerTeam = r.computeWinnerTeam()
 	r.transitionTo(PhaseEnded, nowMs)
+}
+
+// computeWinnerTeam computes the authoritative match winner once at match end.
+// Team matches return "red", "blue", or "" (tie -> JSON null).
+// FFA matches always return "" (JSON null) per approved backend contract.
+func (r *RoomState) computeWinnerTeam() string {
+	if r.Mode != "teams" {
+		return ""
+	}
+	redKills := 0
+	blueKills := 0
+	for i := 0; i < r.PlayerCount; i++ {
+		switch r.Players[i].Team {
+		case "red":
+			redKills += r.Players[i].Kills
+		case "blue":
+			blueKills += r.Players[i].Kills
+		}
+	}
+	if redKills > blueKills {
+		return "red"
+	}
+	if blueKills > redKills {
+		return "blue"
+	}
+	return ""
 }
 
 // HandlePlayerState updates authoritative pose history hints from an active player.

@@ -3,6 +3,7 @@ package config
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"strconv"
 	"time"
 )
@@ -20,6 +21,7 @@ type Config struct {
 	ServiceKey          string
 	TicketJWKSURL       string
 	TicketPublicKeyPath string
+	OutboxDir           string
 	DrainTimeout        time.Duration
 
 	// Tunable gameplay/anticheat constants (initial targets)
@@ -51,6 +53,7 @@ func Load() (Config, error) {
 		ServiceKey:          envStr("SERVICE_KEY", "dev-hmac-secret-change-in-prod"),
 		TicketJWKSURL:       envStr("TICKET_JWKS_URL", "http://backend-api:8000/.well-known/jwks.json"),
 		TicketPublicKeyPath: envStr("TICKET_PUBLIC_KEY_PATH", ""),
+		OutboxDir:           envStr("OUTBOX_DIR", filepath.Join(os.TempDir(), "lightwars_outbox")),
 		DrainTimeout:        time.Duration(envInt("DRAIN_TIMEOUT_S", 15)) * time.Second,
 		MinRangeM:           0.8,
 		MaxEffectiveRangeM:  15.0,

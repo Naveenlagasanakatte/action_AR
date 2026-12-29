@@ -119,8 +119,37 @@ class MatchService:
             raise ApiError(404, ErrorCode.NOT_FOUND, "Match Not Found", "Unknown match_id.")
 
         existing_stats = await self._repo.get_match_stats(match_id)
-        # Idempotent replay check
+        # Idempotent replay check: equivalent payload returns 200; conflicting payload returns 409.
         if match.ended_at is not None:
+            existing_map = {
+                str(s.user_id): (
+                    s.team_id,
+                    s.kills,
+                    s.deaths,
+                    s.shots_fired,
+                    s.shots_hit,
+                    bool(s.flagged),
+                )
+                for s in existing_stats
+            }
+            incoming_map = {
+                str(p["user_id"]): (
+                    p["team_id"],
+                    p["kills"],
+                    p["deaths"],
+                    p["shots_fired"],
+                    p["shots_hit"],
+                    bool(p["flagged"]),
+                )
+                for p in players
+            }
+            if match.winner_team != winner_team or existing_map != incoming_map:
+                raise ApiError(
+                    409,
+                    ErrorCode.CONFLICT,
+                    "Conflicting Match Result",
+                    "Match result already recorded with different values.",
+                )
             return {
                 "match_id": str(match_id),
                 "idempotent_replay": True,
@@ -128,6 +157,24 @@ class MatchService:
             }
 
         roster_map = {str(s.user_id): s for s in existing_stats}
+        # Validate all players before mutating any rows.
+        for p in players:
+            uid = str(p["user_id"])
+            if uid not in roster_map:
+                raise ApiError(
+                    422,
+                    ErrorCode.VALIDATION_ERROR,
+                    "Unknown Roster Player",
+                    f"Player {uid} not in match roster.",
+                )
+            if p["shots_hit"] > p["shots_fired"]:
+                raise ApiError(
+                    422,
+                    ErrorCode.VALIDATION_ERROR,
+                    "Invalid Stats",
+                    "shots_hit > shots_fired.",
+                )
+
         duration_s = max(0, int((ended_at - started_at).total_seconds()))
         grants: dict[str, int] = {}
 
@@ -150,21 +197,6 @@ class MatchService:
 
         for p in players:
             uid = str(p["user_id"])
-            if uid not in roster_map:
-                raise ApiError(
-                    422,
-                    ErrorCode.VALIDATION_ERROR,
-                    "Unknown Roster Player",
-                    f"Player {uid} not in match roster.",
-                )
-            if p["shots_hit"] > p["shots_fired"]:
-                raise ApiError(
-                    422,
-                    ErrorCode.VALIDATION_ERROR,
-                    "Invalid Stats",
-                    "shots_hit > shots_fired.",
-                )
-
             stat = roster_map[uid]
             won = winner_team is not None and p["team_id"] == winner_team
             xp = compute_pvp_xp(

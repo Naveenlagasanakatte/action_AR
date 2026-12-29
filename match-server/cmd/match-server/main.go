@@ -27,8 +27,9 @@ import (
 )
 
 const (
-	outboundQueueCap   = 1024
-	retransmitInterval = 50 * time.Millisecond
+	outboundQueueCap    = 1024
+	retransmitInterval  = 50 * time.Millisecond
+	maxConcurrentResult = 16
 )
 
 type outboundPacket struct {
@@ -47,10 +48,12 @@ type matchServer struct {
 	poster        *results.Poster
 	startMs       int64
 
-	roomsMu  sync.Mutex
-	rooms    map[string]*room.Runner
-	outbound chan outboundPacket
-	wg       sync.WaitGroup
+	roomsMu   sync.Mutex
+	rooms     map[string]*room.Runner
+	outbound  chan outboundPacket
+	wg        sync.WaitGroup
+	resultSem chan struct{}
+	resultWG  sync.WaitGroup
 }
 
 func newMatchServer(cfg config.Config, conn *net.UDPConn, verifier *ticket.Verifier, poster *results.Poster, metrics *admin.Metrics) *matchServer {
@@ -68,6 +71,7 @@ func newMatchServer(cfg config.Config, conn *net.UDPConn, verifier *ticket.Verif
 		startMs:       time.Now().UnixMilli(),
 		rooms:         make(map[string]*room.Runner),
 		outbound:      make(chan outboundPacket, outboundQueueCap),
+		resultSem:     make(chan struct{}, maxConcurrentResult),
 	}
 }
 
@@ -262,11 +266,84 @@ func (s *matchServer) runRetransmits(ctx context.Context) {
 	}
 }
 
+func (s *matchServer) onRoomEnded(mid string, runner *room.Runner, ended *sim.RoomState) {
+	// Durably persist the match result BEFORE removing room state.
+	var (
+		outboxPath string
+		raw        []byte
+		persistOK  bool
+	)
+	if ended.PlayStartMs > 0 && s.poster != nil {
+		res, err := results.BuildMatchResult(ended)
+		if err != nil {
+			s.metrics.ResultsFailed.Add(1)
+			slog.Error("build match result failed", "match_id", mid, "err", err)
+		} else {
+			outboxPath, raw, err = s.poster.Persist(res)
+			if err != nil {
+				s.metrics.ResultsFailed.Add(1)
+				slog.Error("persist match result failed", "match_id", mid, "err", err)
+			} else {
+				persistOK = true
+			}
+		}
+	}
+
+	// Free room map entry even when backend HTTP delivery is slow or unavailable.
+	s.roomsMu.Lock()
+	if s.rooms[mid] == runner {
+		delete(s.rooms, mid)
+	}
+	s.roomsMu.Unlock()
+	s.metrics.ActiveRooms.Add(-1)
+
+	if !persistOK {
+		return
+	}
+	select {
+	case s.resultSem <- struct{}{}:
+		s.resultWG.Add(1)
+		go func() {
+			defer func() {
+				<-s.resultSem
+				s.resultWG.Done()
+			}()
+			postCtx, cancel := context.WithTimeout(context.Background(), s.cfg.DrainTimeout)
+			defer cancel()
+			if err := s.poster.DeliverPersisted(postCtx, mid, raw, outboxPath); err != nil {
+				s.metrics.ResultsFailed.Add(1)
+				slog.Warn("match result retained in outbox", "match_id", mid, "err", err)
+				return
+			}
+			s.metrics.ResultsPosted.Add(1)
+		}()
+	default:
+		slog.Warn("result delivery saturated; retained in outbox", "match_id", mid)
+	}
+}
+
 func (s *matchServer) serve(ctx context.Context) {
 	s.wg.Add(3)
 	go s.runWriter(ctx)
 	go s.runReaper(ctx)
 	go s.runRetransmits(ctx)
+
+	if s.poster != nil && s.poster.OutboxDir != "" {
+		s.resultWG.Add(1)
+		go func() {
+			defer s.resultWG.Done()
+			sent, failed, quarantined := s.poster.ReplayOutbox(ctx)
+			if sent > 0 {
+				s.metrics.ResultsPosted.Add(int64(sent))
+			}
+			if failed > 0 {
+				s.metrics.ResultsFailed.Add(int64(failed))
+			}
+			if sent > 0 || failed > 0 || quarantined > 0 {
+				slog.Info("outbox startup replay complete", "sent", sent, "failed", failed, "quarantined", quarantined)
+			}
+		}()
+	}
 
 	buf := make([]byte, proto.MaxDatagram)
 	var outBuf [proto.MaxDatagram]byte
@@ -285,6 +362,23 @@ func (s *matchServer) serve(ctx context.Context) {
 	}
 
 	s.wg.Wait()
+	// Wait for in-flight result deliveries bounded by DrainTimeout so shutdown never hangs.
+	done := make(chan struct{})
+	go func() {
+		s.resultWG.Wait()
+		close(done)
+	}()
+	drainTimeout := s.cfg.DrainTimeout
+	if drainTimeout <= 0 {
+		drainTimeout = 5 * time.Second
+	}
+	timer := time.NewTimer(drainTimeout)
+	select {
+	case <-done:
+		timer.Stop()
+	case <-timer.C:
+		slog.Warn("shutdown drain timeout reached with result posts pending in outbox")
+	}
 }
 
 func (s *matchServer) handleDatagram(ctx context.Context, raw []byte, peerAddr netip.AddrPort, now time.Time, outBuf []byte) {
@@ -403,15 +497,7 @@ func (s *matchServer) handleDatagram(ctx context.Context, raw []byte, peerAddr n
 				go func() {
 					defer s.wg.Done()
 					newRunner.Run(ctx, func(ended *sim.RoomState) {
-						s.roomsMu.Lock()
-						if s.rooms[mid] == newRunner {
-							delete(s.rooms, mid)
-						}
-						s.roomsMu.Unlock()
-						s.metrics.ActiveRooms.Add(-1)
-						if ended.PlayStartMs > 0 {
-							_ = s.poster
-						}
+						s.onRoomEnded(mid, newRunner, ended)
 					})
 				}()
 			}
@@ -602,7 +688,7 @@ func main() {
 		BackendURL: cfg.BackendURL,
 		ServiceID:  cfg.ServiceID,
 		ServiceKey: cfg.ServiceKey,
-		OutboxDir:  "/tmp/lightwars_outbox",
+		OutboxDir:  cfg.OutboxDir,
 	}
 
 	adminSrv := &http.Server{Addr: cfg.AdminAddr, Handler: admin.NewMux(metrics, cfg.AdminPprof)}
