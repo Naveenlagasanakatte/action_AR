@@ -25,6 +25,14 @@ func FuzzDecodePacket(f *testing.F) {
 			_, _ = DecodeShotClaim(payload)
 		case MsgTacticalUse:
 			_, _ = DecodeTacticalUse(payload)
+		case MsgJoin:
+			_, _ = DecodeJoin(payload)
+		case MsgRespawn:
+			_, _ = DecodeRespawn(payload)
+		case MsgEquip:
+			_, _ = DecodeEquip(payload)
+		case MsgKick:
+			_, _ = DecodeKick(payload)
 		case MsgTacticalEvent:
 			_, _ = DecodeTacticalEvent(payload)
 		}

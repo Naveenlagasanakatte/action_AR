@@ -69,6 +69,79 @@ namespace LightWars.Net.Tests
         }
 
         [Test]
+        public void ShotClaim_MatchesGoldenVector()
+        {
+            const string expectedHex = "574c0109010100000000000000050004000300000012000a0000000002025a64018096980000000000";
+            byte[] buf = new byte[NetworkMessageSerializer.MaxDatagram];
+            var hdr = new ProtoHeader
+            {
+                SessionId = 1,
+                Seq = 5,
+                Ack = 4,
+                AckBits = 3
+            };
+            var claim = new ProtoShotClaim
+            {
+                ShotSeq = 10,
+                WeaponIdx = 0,
+                TargetId = 2,
+                HitZone = 2,
+                ConfidencePct = 90,
+                DistanceCm = 356,
+                ClientTimestampNs = 10_000_000UL
+            };
+
+            int len = NetworkMessageSerializer.EncodeShotClaim(buf, hdr, claim);
+            Assert.AreEqual(41, len);
+            Assert.AreEqual(expectedHex, ToHex(buf, len));
+        }
+
+        [Test]
+        public void Join_MatchesGoldenVector_AndRoundTrips()
+        {
+            const string expectedHex = "574c010301000000000000000002000100000000002d00000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f0b00746573742d7469636b6574";
+            byte[] cookie = new byte[32];
+            for (int i = 0; i < 32; i++) cookie[i] = (byte)i;
+            byte[] buf = new byte[NetworkMessageSerializer.MaxDatagram];
+            var hdr = new ProtoHeader
+            {
+                SessionId = 0,
+                Seq = 2,
+                Ack = 1,
+                AckBits = 0
+            };
+
+            int len = NetworkMessageSerializer.EncodeJoin(buf, hdr, cookie, "test-ticket");
+            Assert.AreEqual(68, len);
+            Assert.AreEqual(expectedHex, ToHex(buf, len));
+
+            Assert.IsTrue(NetworkMessageSerializer.TryDecodeHeader(buf, len, out ProtoHeader decHdr, out ProtoDecodeError err));
+            Assert.AreEqual(ProtoDecodeError.None, err);
+            Assert.AreEqual(ProtoMsgType.Join, decHdr.Type);
+            Assert.AreEqual(NetworkMessageSerializer.FlagReliable, decHdr.Flags & NetworkMessageSerializer.FlagReliable);
+
+            byte[] outCookie = new byte[32];
+            Assert.IsTrue(NetworkMessageSerializer.TryDecodeJoin(buf, NetworkMessageSerializer.HeaderSize, decHdr.PayloadLen, outCookie, out string ticket));
+            CollectionAssert.AreEqual(cookie, outCookie);
+            Assert.AreEqual("test-ticket", ticket);
+        }
+
+        [Test]
+        public void Join_InvalidPayloadsRejected()
+        {
+            byte[] cookie = new byte[32];
+            byte[] buf = new byte[NetworkMessageSerializer.MaxDatagram];
+            Assert.Throws<ArgumentException>(() => NetworkMessageSerializer.EncodeJoin(buf, new ProtoHeader(), cookie, ""));
+            Assert.Throws<ArgumentException>(() => NetworkMessageSerializer.EncodeJoin(buf, new ProtoHeader(), cookie, new string('x', NetworkMessageSerializer.MaxDatagram)));
+
+            Assert.IsFalse(NetworkMessageSerializer.TryDecodeJoin(buf, 0, 33, cookie, out _));
+            Array.Clear(buf, 0, 34);
+            Assert.IsFalse(NetworkMessageSerializer.TryDecodeJoin(buf, 0, 34, cookie, out _)); // ticketLen == 0
+            buf[32] = 5; // ticketLen = 5, but payloadLen only has 1 byte after length
+            Assert.IsFalse(NetworkMessageSerializer.TryDecodeJoin(buf, 0, 35, cookie, out _));
+        }
+
+        [Test]
         public void Hello_IsPaddedToAtLeast512Bytes()
         {
             byte[] buf = new byte[NetworkMessageSerializer.MaxDatagram];

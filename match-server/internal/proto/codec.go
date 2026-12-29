@@ -339,6 +339,47 @@ func AppendDamageEvent(dst []byte, h Header, m DamageEvent) []byte {
 	return dst
 }
 
+func AppendJoin(dst []byte, h Header, j Join) ([]byte, error) {
+	if len(j.Ticket) == 0 {
+		return dst, ErrMalformed
+	}
+	plen := 34 + len(j.Ticket)
+	if HeaderSize+plen > MaxDatagram {
+		return dst, ErrTooLarge
+	}
+	h.Type = MsgJoin
+	h.Flags |= FlagReliable
+	h.PayloadLen = uint16(plen)
+	off := len(dst)
+	dst = dst[:off+HeaderSize+plen]
+	EncodeHeader(dst[off:], h)
+	b := dst[off+HeaderSize:]
+	copy(b[0:32], j.Cookie[:])
+	binary.LittleEndian.PutUint16(b[32:34], uint16(len(j.Ticket)))
+	copy(b[34:], j.Ticket)
+	return dst, nil
+}
+
+func DecodeJoin(p []byte) (Join, error) {
+	if len(p) < 34 {
+		return Join{}, ErrMalformed
+	}
+	tLen := int(binary.LittleEndian.Uint16(p[32:34]))
+	if tLen == 0 || 34+tLen > len(p) {
+		return Join{}, ErrMalformed
+	}
+	if 34+tLen < len(p) {
+		return Join{}, ErrTrailingBytes
+	}
+	if HeaderSize+len(p) > MaxDatagram {
+		return Join{}, ErrTooLarge
+	}
+	var j Join
+	copy(j.Cookie[:], p[0:32])
+	j.Ticket = string(p[34 : 34+tLen])
+	return j, nil
+}
+
 func AppendChallenge(dst []byte, h Header, c Challenge) []byte {
 	h.Type = MsgChallenge
 	h.PayloadLen = 32
@@ -454,4 +495,63 @@ func DecodeTacticalEvent(p []byte) (TacticalEvent, error) {
 		Magnitude:    binary.LittleEndian.Uint16(p[5:7]),
 		AffectedSlot: p[7],
 	}, nil
+}
+
+func AppendRespawn(dst []byte, h Header, m Respawn) []byte {
+	h.Type = MsgRespawn
+	h.Flags |= FlagReliable
+	h.PayloadLen = 3
+	off := len(dst)
+	dst = dst[:off+HeaderSize+3]
+	EncodeHeader(dst[off:], h)
+	b := dst[off+HeaderSize:]
+	b[0] = m.PlayerID
+	binary.LittleEndian.PutUint16(b[1:3], m.SpawnProtectionMs)
+	return dst
+}
+
+func DecodeRespawn(p []byte) (Respawn, error) {
+	if len(p) != 3 {
+		return Respawn{}, ErrMalformed
+	}
+	return Respawn{
+		PlayerID:          p[0],
+		SpawnProtectionMs: binary.LittleEndian.Uint16(p[1:3]),
+	}, nil
+}
+
+func AppendEquip(dst []byte, h Header, m Equip) []byte {
+	h.Type = MsgEquip
+	h.Flags |= FlagReliable
+	h.PayloadLen = 1
+	off := len(dst)
+	dst = dst[:off+HeaderSize+1]
+	EncodeHeader(dst[off:], h)
+	dst[off+HeaderSize] = m.WeaponIdx
+	return dst
+}
+
+func DecodeEquip(p []byte) (Equip, error) {
+	if len(p) != 1 {
+		return Equip{}, ErrMalformed
+	}
+	return Equip{WeaponIdx: p[0]}, nil
+}
+
+func AppendKick(dst []byte, h Header, m Kick) []byte {
+	h.Type = MsgKick
+	h.Flags |= FlagReliable
+	h.PayloadLen = 1
+	off := len(dst)
+	dst = dst[:off+HeaderSize+1]
+	EncodeHeader(dst[off:], h)
+	dst[off+HeaderSize] = m.Reason
+	return dst
+}
+
+func DecodeKick(p []byte) (Kick, error) {
+	if len(p) != 1 {
+		return Kick{}, ErrMalformed
+	}
+	return Kick{Reason: p[0]}, nil
 }

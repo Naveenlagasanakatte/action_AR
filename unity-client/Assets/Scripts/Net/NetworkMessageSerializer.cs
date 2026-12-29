@@ -220,9 +220,11 @@ namespace LightWars.Net
         {
             if (cookie32 == null || cookie32.Length != 32)
                 throw new ArgumentException("Cookie must be 32 bytes.", nameof(cookie32));
+            if (string.IsNullOrEmpty(ticket))
+                throw new ArgumentException("Ticket must not be empty.", nameof(ticket));
 
-            int ticketBytes = string.IsNullOrEmpty(ticket) ? 0 : Encoding.UTF8.GetByteCount(ticket);
-            int payloadLen = 32 + ticketBytes;
+            int ticketBytes = Encoding.UTF8.GetByteCount(ticket);
+            int payloadLen = 32 + 2 + ticketBytes;
             if (HeaderSize + payloadLen > MaxDatagram)
                 throw new ArgumentException("Join datagram exceeds MaxDatagram.");
 
@@ -231,11 +233,25 @@ namespace LightWars.Net
             h.PayloadLen = (ushort)payloadLen;
             EncodeHeader(dst, 0, h);
             Buffer.BlockCopy(cookie32, 0, dst, HeaderSize, 32);
-            if (ticketBytes > 0)
-            {
-                Encoding.UTF8.GetBytes(ticket, 0, ticket.Length, dst, HeaderSize + 32);
-            }
+            WriteU16(dst, HeaderSize + 32, (ushort)ticketBytes);
+            Encoding.UTF8.GetBytes(ticket, 0, ticket.Length, dst, HeaderSize + 34);
             return HeaderSize + payloadLen;
+        }
+
+        public static bool TryDecodeJoin(byte[] src, int payloadOffset, int payloadLen, byte[] cookieOut32, out string ticket)
+        {
+            ticket = null;
+            if (src == null || cookieOut32 == null || cookieOut32.Length < 32) return false;
+            if (payloadLen < 34) return false;
+            if (HeaderSize + payloadLen > MaxDatagram) return false;
+            if (payloadOffset < 0 || payloadOffset + payloadLen > src.Length) return false;
+
+            ushort ticketBytes = ReadU16(src, payloadOffset + 32);
+            if (ticketBytes == 0 || 34 + ticketBytes != payloadLen) return false;
+
+            Buffer.BlockCopy(src, payloadOffset, cookieOut32, 0, 32);
+            ticket = Encoding.UTF8.GetString(src, payloadOffset + 34, ticketBytes);
+            return true;
         }
 
         public static int EncodePing(byte[] dst, ProtoHeader h, in ProtoPing m)

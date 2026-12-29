@@ -131,6 +131,20 @@ namespace LightWars.Net
                 {
                     SendHello();
                 }
+                else if (_joinSent)
+                {
+                    bool ok = _ackMgr.CollectRetransmits(now, (buf, len) =>
+                    {
+                        if (_transport.Send(buf, len))
+                        {
+                            PacketsSentCount++;
+                        }
+                    });
+                    if (!ok)
+                    {
+                        HandleDisconnect(DisconnectReason.Timeout, allowReconnect: true);
+                    }
+                }
                 return;
             }
 
@@ -291,11 +305,15 @@ namespace LightWars.Net
                 ProtoHeader h = BuildHeader(reliable: true);
                 h.SessionId = 0;
                 int len = NetworkMessageSerializer.EncodeJoin(_sendBuffer, h, _cookieBuffer, _session.Ticket);
-                if (_ackMgr.TrackReliable(h.Seq, _sendBuffer, len, _time.NowSeconds) &&
-                    _transport.Send(_sendBuffer, len))
+                if (!_ackMgr.TrackReliable(h.Seq, _sendBuffer, len, _time.NowSeconds))
+                {
+                    HandleDisconnect(DisconnectReason.ReliableQueueOverflow, allowReconnect: true);
+                    return;
+                }
+                _joinSent = true;
+                if (_transport.Send(_sendBuffer, len))
                 {
                     PacketsSentCount++;
-                    _joinSent = true;
                 }
             }
         }

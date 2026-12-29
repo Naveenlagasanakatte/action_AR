@@ -145,19 +145,17 @@ func main() {
 			_, _ = conn.WriteToUDPAddrPort(chal, peerAddr)
 			metrics.PacketsOut.Add(1)
 		case proto.MsgJoin:
-			if len(payload) < 34 || !unauthBuckets.Allow(peerAddr.Addr(), 10, 20, now) {
+			if !unauthBuckets.Allow(peerAddr.Addr(), 10, 20, now) {
 				continue
 			}
-			var cookie [32]byte
-			copy(cookie[:], payload[:32])
-			if !cookies.Verify(peerAddr, cookie, now) {
+			j, err := proto.DecodeJoin(payload)
+			if err != nil {
 				continue
 			}
-			tLen := int(payload[32]) | int(payload[33])<<8
-			if 34+tLen != len(payload) {
+			if !cookies.Verify(peerAddr, j.Cookie, now) {
 				continue
 			}
-			claims, err := verifier.Verify(string(payload[34:]), now)
+			claims, err := verifier.Verify(j.Ticket, now)
 			if err != nil {
 				rej := proto.AppendReject(outBuf[:0], proto.Header{}, 2)
 				_, _ = conn.WriteToUDPAddrPort(rej, peerAddr)
@@ -201,10 +199,18 @@ func main() {
 			if !ok {
 				continue
 			}
+			var teamID uint8
+			switch claims.Team {
+			case "red":
+				teamID = 1
+			case "blue":
+				teamID = 2
+			}
 			metrics.ActiveSess.Add(1)
-			wel := proto.AppendWelcome(outBuf[:0], proto.Header{SessionID: sess.ID, Flags: proto.FlagReliable}, proto.Welcome{
+			wel := proto.AppendWelcome(outBuf[:0], proto.Header{SessionID: sess.ID, Flags: proto.FlagReliable, Ack: h.Seq}, proto.Welcome{
 				SessionID:       sess.ID,
 				PlayerSlot:      slot,
+				Team:            teamID,
 				WeaponTableHash: weapons.TableHash(),
 			})
 			_, _ = conn.WriteToUDPAddrPort(wel, peerAddr)
