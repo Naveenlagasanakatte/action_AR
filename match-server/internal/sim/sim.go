@@ -25,6 +25,13 @@ const (
 	PhaseClosed    MatchPhase = 4
 )
 
+// Existing authoritative phase durations (ms).
+const (
+	WaitingTimeoutMs int64 = 90_000
+	CountdownMs      int64 = 10_000
+	EndedLingerMs    int64 = 15_000
+)
+
 type DamageResolver interface {
 	ResolveDamage(baseDamage int, hitZone uint8) int
 }
@@ -91,6 +98,10 @@ type RoomState struct {
 	Phase           MatchPhase
 	PhaseStartMs    int64
 	PlayStartMs     int64
+	EndedAtMs       int64
+	Transitions     uint32
+	phaseClockInit  bool
+	playClockInit   bool
 	WinnerTeam      string
 	Players         [8]PlayerState
 	PlayerCount     int
@@ -108,6 +119,8 @@ type OutEvent struct {
 	TargetSlot    uint8
 }
 
+// NewRoomState creates a room whose phase clock anchors on its first StepTick.
+// Server callers with an authoritative clock should prefer NewRoomStateAt.
 func NewRoomState(matchID, mode string, expected int, cfg config.Config, seed int64) *RoomState {
 	return &RoomState{
 		MatchID:         matchID,
@@ -118,6 +131,14 @@ func NewRoomState(matchID, mode string, expected int, cfg config.Config, seed in
 		Resolver:        DirectHitResolver{},
 		RNG:             rand.New(rand.NewSource(seed)),
 	}
+}
+
+// NewRoomStateAt creates a room anchored deterministically to createdMs.
+func NewRoomStateAt(matchID, mode string, expected int, cfg config.Config, seed int64, createdMs int64) *RoomState {
+	r := NewRoomState(matchID, mode, expected, cfg, seed)
+	r.PhaseStartMs = createdMs
+	r.phaseClockInit = true
+	return r
 }
 
 func (r *RoomState) AddOrReconnectPlayer(userID, team string, lo []uint8, nowMs int64) uint8 {
@@ -157,25 +178,38 @@ func (r *RoomState) AddOrReconnectPlayer(userID, team string, lo []uint8, nowMs 
 }
 
 func (r *RoomState) StepTick(nowMs int64, dtMs int64, events []OutEvent) []OutEvent {
-	// Lifecycle transitions
+	// Anchor uninitialized phase/play clocks to the authoritative tick timestamp
+	// so zero is never treated as an implicit epoch start.
+	if !r.phaseClockInit {
+		r.PhaseStartMs = nowMs
+		r.phaseClockInit = true
+	}
+	if r.Phase == PhasePlaying && !r.playClockInit {
+		r.PlayStartMs = nowMs
+		r.playClockInit = true
+	}
+
+	// Deterministic lifecycle transitions
 	switch r.Phase {
 	case PhaseWaiting:
-		if r.PlayerCount >= r.ExpectedPlayers || (nowMs-r.PhaseStartMs) >= 90_000 {
-			r.Phase = PhaseCountdown
-			r.PhaseStartMs = nowMs
+		allJoined := r.ExpectedPlayers > 0 && r.PlayerCount >= r.ExpectedPlayers
+		timedOut := (nowMs - r.PhaseStartMs) >= WaitingTimeoutMs
+		if allJoined || timedOut {
+			r.transitionTo(PhaseCountdown, nowMs)
 		}
 	case PhaseCountdown:
-		if (nowMs - r.PhaseStartMs) >= 10_000 {
-			r.Phase = PhasePlaying
+		if (nowMs - r.PhaseStartMs) >= CountdownMs {
+			r.transitionTo(PhasePlaying, nowMs)
 			r.PlayStartMs = nowMs
+			r.playClockInit = true
 		}
 	case PhasePlaying:
 		if (nowMs - r.PlayStartMs) >= int64(r.Cfg.MatchDurationSec)*1000 {
 			r.finishMatch(nowMs)
 		}
 	case PhaseEnded:
-		if (nowMs - r.PhaseStartMs) >= 15_000 {
-			r.Phase = PhaseClosed
+		if (nowMs - r.PhaseStartMs) >= EndedLingerMs {
+			r.transitionTo(PhaseClosed, nowMs)
 		}
 	}
 
@@ -362,9 +396,22 @@ func (r *RoomState) HandleShotClaim(shooterSlot uint8, claim proto.ShotClaim, cl
 	return events, anticheat.ReasonNone
 }
 
-func (r *RoomState) finishMatch(nowMs int64) {
-	r.Phase = PhaseEnded
+func (r *RoomState) transitionTo(next MatchPhase, nowMs int64) {
+	if r.Phase == next {
+		return
+	}
+	r.Phase = next
 	r.PhaseStartMs = nowMs
+	r.phaseClockInit = true
+	r.Transitions++
+}
+
+func (r *RoomState) finishMatch(nowMs int64) {
+	if r.Phase != PhasePlaying {
+		return
+	}
+	r.EndedAtMs = nowMs
+	r.transitionTo(PhaseEnded, nowMs)
 }
 
 func (r *RoomState) findBySlot(slot uint8) *PlayerState {

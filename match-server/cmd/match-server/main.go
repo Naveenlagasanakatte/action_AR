@@ -169,7 +169,7 @@ func main() {
 					roomsMu.Unlock()
 					continue
 				}
-				st := sim.NewRoomState(claims.Mid, claims.Mode, claims.Players, cfg, now.UnixNano())
+				st := sim.NewRoomStateAt(claims.Mid, claims.Mode, claims.Players, cfg, now.UnixNano(), now.UnixMilli())
 				runner = room.NewRunner(st)
 				rooms[claims.Mid] = runner
 				metrics.ActiveRooms.Add(1)
